@@ -1,3 +1,4 @@
+import { browseFilesDeep } from './file-browse.js';
 import { CUSTOM_FOLDERS_SETTING_KEY, IMAGE_EXTENSIONS, MODULE_ID } from './constants.js';
 import {
   isObject,
@@ -453,9 +454,10 @@ async function renderCustomFolderBrowserContent(path) {
 async function getCustomFolderBrowserModel(path) {
   const normalizedPath = normalizeFolderPath(path);
   const immediate = await browseCustomFolderFiles(normalizedPath, { recursive: false });
-  const recursive = await browseCustomFolderFiles(normalizedPath, { recursive: true });
+  // Every image in the folder tree: the folder's own and its sub-folders'.
+  const allFiles = await browseFilesDeep(getFilePickerImplementation(), normalizedPath);
   const dirs = immediate.dirs.map(normalizePath).filter(Boolean).sort(compareFolderPaths);
-  const images = recursive.files
+  const images = allFiles
     .map(normalizePath)
     .filter((file) => IMAGE_EXTENSIONS.test(file))
     .sort(compareFolderPaths);

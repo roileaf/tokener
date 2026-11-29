@@ -1,3 +1,4 @@
+import { browseFilesDeep } from './file-browse.js';
 import {
   CUSTOM_FOLDERS_SETTING_KEY,
   IMAGE_TAGS_SETTING_KEY,
@@ -441,6 +442,7 @@ function getFolderName(path) {
 async function browseFilesCompat(target, { recursive = true } = {}) {
   const picker = getFilePickerImplementation();
   if (!picker || typeof picker.browse !== 'function') return [];
+  if (recursive) return browseFilesDeep(picker, target);
 
   try {
     const result = await picker.browse('data', target, { recursive });

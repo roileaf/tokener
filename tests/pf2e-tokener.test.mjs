@@ -1041,6 +1041,76 @@ test('Foundry index discovers datasheets from monster and adventure modules', as
   }
 });
 
+test('Foundry index finds custom folder art in sub-folders when the host reads one folder at a time', async () => {
+  const previousGame = globalThis.game;
+  const previousFoundry = globalThis.foundry;
+  state.index = [];
+  state.errors = [];
+  resetIndexBuildState();
+
+  // Like Foundry's own server: `recursive` is ignored, each call lists one folder.
+  const tree = {
+    'assets/tokens/Creature Top-Downs': {
+      files: [],
+      dirs: [
+        'assets/tokens/Creature%20Top-Downs/Dragons',
+        'assets/tokens/Creature%20Top-Downs/Undead',
+      ],
+    },
+    'assets/tokens/Creature Top-Downs/Dragons': {
+      files: ['assets/tokens/Creature%20Top-Downs/Dragons/red-dragon.webp'],
+      dirs: ['assets/tokens/Creature%20Top-Downs/Dragons/Young'],
+    },
+    'assets/tokens/Creature Top-Downs/Dragons/Young': {
+      files: ['assets/tokens/Creature%20Top-Downs/Dragons/Young/young-blue-dragon.webp'],
+      dirs: [],
+    },
+    'assets/tokens/Creature Top-Downs/Undead': {
+      files: ['assets/tokens/Creature%20Top-Downs/Undead/zombie.webp'],
+      dirs: [],
+    },
+  };
+  globalThis.game = {
+    modules: new Map(),
+    settings: {
+      get: (_moduleId, key) =>
+        key === 'customFolders' ? 'assets/tokens/Creature Top-Downs' : undefined,
+    },
+  };
+  globalThis.foundry = {
+    applications: {
+      apps: {
+        FilePicker: {
+          implementation: {
+            browse: async (_source, target) => {
+              const folder = tree[decodeURIComponent(target)];
+              if (!folder) throw new Error(`Directory ${target} does not exist`);
+              return { files: [...folder.files], dirs: [...folder.dirs] };
+            },
+          },
+        },
+      },
+    },
+  };
+
+  try {
+    const index = await rebuildIndex();
+    assert.deepEqual(index.map((candidate) => candidate.label).sort(), [
+      'Red Dragon',
+      'Young Blue Dragon',
+      'Zombie',
+    ]);
+  } finally {
+    if (previousGame === undefined) delete globalThis.game;
+    else globalThis.game = previousGame;
+    if (previousFoundry === undefined) delete globalThis.foundry;
+    else globalThis.foundry = previousFoundry;
+    state.index = [];
+    state.errors = [];
+    resetIndexBuildState();
+  }
+});
+
 test('Foundry index adds custom folders as source-scoped token art', async () => {
   const previousGame = globalThis.game;
   const previousFoundry = globalThis.foundry;
