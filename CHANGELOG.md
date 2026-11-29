@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.5 - 2026-11-29
+
+### Fixed
+
+- Token Creator: playing an animation in the preview now draws at the saved animation's 30 fps instead of the screen's refresh rate, so Foundry no longer drops frames while it plays (e.g. 165 to 80 fps).
+- Token Creator: a Sequencer animation that fails to load is no longer reloaded on every preview frame.
+
 ## 3.2.4 - 2026-11-27
 
 ### Fixed
