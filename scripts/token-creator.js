@@ -3495,19 +3495,23 @@ async function changeSequencerClip(app) {
  * Starts decoding every Sequencer clip the effects use that is not loaded yet; the preview is
  * redrawn as each one arrives. Returns the clips loaded so far.
  */
-function requestClips(app, effects) {
+export function requestClips(app, effects, { load = loadSequencerClip } = {}) {
+  // A clip that failed is not tried again in this window: the preview asks every frame.
+  app._failedClips ??= new Set();
   for (const effect of effects) {
     const file = effect.type === 'sequencer' ? effect.file : '';
     if (!file || loadedClips.has(file) || loadingClips.has(file)) continue;
+    if (app._failedClips.has(file)) continue;
     loadingClips.add(file);
     setCreatorStatus(app, localize('Creator.Animate.Sequencer.Loading', 'Loading animation...'));
-    loadSequencerClip(file, { createCanvas })
+    load(file, { createCanvas })
       .then((clip) => {
         loadedClips.set(file, clip);
         setCreatorStatus(app, '');
         renderCreatorPreview(app);
       })
       .catch((error) => {
+        app._failedClips.add(file);
         console.warn(`${MODULE_ID} | Could not load animation ${file}`, error);
         setCreatorStatus(
           app,
@@ -4260,6 +4264,7 @@ function startAnimationPlayback(app) {
   if (!canPlayWithTool(app.maskTool)) setMaskTool(app, null);
   app.animationPlaying = true;
   let last = null;
+  let lastDraw = null;
   const step = (now) => {
     app._animationFrame = null;
     if (!app.animationPlaying) return;
@@ -4272,12 +4277,33 @@ function startAnimationPlayback(app) {
       app.animationTime = t - Math.floor(t);
     }
     last = now;
-    renderCreatorPreview(app);
-    syncAnimationTime(app);
+    // Draw only as often as the saved animation has frames: a 165 Hz screen would otherwise redraw
+    // five times per saved frame, for nothing.
+    const draw = nextPlaybackDraw(lastDraw, now, app.animation.fps);
+    if (draw !== null) {
+      lastDraw = draw;
+      renderCreatorPreview(app);
+      syncAnimationTime(app);
+    }
     app._animationFrame = requestFrame(step);
   };
   app._animationFrame = requestFrame(step);
   syncAnimationControls(app);
+}
+
+const PLAYBACK_FRAME_SLACK_MS = 4;
+
+/**
+ * When the preview should next draw a playback frame: the time to count from, or null to skip
+ * this screen frame. Keeps the saved frame rate's rhythm on any screen rate, with a little slack
+ * so screen-frame jitter does not skip a whole frame, and starts over after a stall.
+ */
+export function nextPlaybackDraw(lastDraw, now, fps) {
+  if (lastDraw === null || !(fps > 0)) return now;
+  const interval = 1000 / fps;
+  const elapsed = now - lastDraw;
+  if (elapsed < interval - PLAYBACK_FRAME_SLACK_MS) return null;
+  return elapsed >= interval * 2 ? now : lastDraw + interval;
 }
 
 function stopAnimationPlayback(app) {
