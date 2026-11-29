@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.6 - 2026-11-29
+
+### Fixed
+
+- Custom folders now include art in sub-folders. Foundry lists one folder at a time, so a custom source pointing at a parent folder (for example `assets/tokens/Creature Top-Downs` with one sub-folder per creature type) found no images. Tokener now walks the sub-folders itself, for custom folders, the custom folder browser's image preview, and module art folders.
+
 ## 3.2.5 - 2026-11-29
 
 ### Fixed
