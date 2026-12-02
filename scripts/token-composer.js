@@ -1,5 +1,7 @@
 import { normalizePath } from './utils.js';
 
+import { drawLayerStage, isPopOutLayer } from './token-layers.js';
+
 export const CREATED_TOKEN_SOURCE_ID = 'tokener-created';
 export const CREATED_TOKEN_FOLDER_NAME = 'tokener';
 
@@ -259,6 +261,11 @@ export function drawTokenFrame(
     fillImage = null,
     fillView = null,
     artAlpha = 1,
+    tokenLayers = [],
+    createCanvas = null,
+    getLayerImage = null,
+    getLayerMask = null,
+    onLayerImage = null,
   },
 ) {
   const { center, outerRadius, ringSize, offset } = getRingGeometry({ size, ringScale });
@@ -291,10 +298,24 @@ export function drawTokenFrame(
   }
   if (fillImage)
     drawCover(context, fillImage, center - artRadius, center - artRadius, artRadius * 2, fillView);
+  const geometry = { size, center, radius: artRadius, outerRadius };
+  drawLayerStage(context, tokenLayers, 'behind', geometry, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
   if (frameImage && !frameImageOver)
     context.drawImage(frameImage, offset, offset, ringSize, ringSize);
   context.globalAlpha = artAlpha;
   context.drawImage(insideImage ?? image, layout.x, layout.y, layout.width, layout.height);
+  context.globalAlpha = 1;
+  drawLayerStage(context, tokenLayers, 'over', geometry, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
   context.restore();
 
   if (frameImage) {
@@ -312,6 +333,12 @@ export function drawTokenFrame(
     context.stroke();
   }
 
+  drawLayerPopOut(context, tokenLayers, geometry, innerRadius, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
   context.save();
   context.globalAlpha = artAlpha;
   drawPopOut(context, image, layout, {
@@ -322,6 +349,12 @@ export function drawTokenFrame(
     popOutShadow,
   });
   context.restore();
+  drawLayerStage(context, tokenLayers, 'front', geometry, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
 }
 
 /**
@@ -362,6 +395,30 @@ function drawPopOut(context, image, layout, { center, radius, popOut, popOutImag
   });
   context.drawImage(popOutImage ?? image, layout.x, layout.y, layout.width, layout.height);
   context.restore();
+}
+
+/**
+ * The parts of pop-out image layers that rise past the frame opening, drawn over the frame. A
+ * layer with a painted mask breaks out wherever it is painted; without one, like the creature's
+ * own pop-out, only what lies above the automatic cutoff line does. Inside the opening the
+ * `behind` stage already drew the whole picture.
+ */
+function drawLayerPopOut(context, layers, geometry, radius, options) {
+  if (!layers?.some?.((layer) => layer?.enabled && isPopOutLayer(layer))) return;
+  const seam = Math.max(0, radius - POP_OUT_SEAM_OVERLAP);
+  const cutoff = getAutoPopOutCutoff(geometry.center * 2, seam);
+  for (const layer of layers) {
+    if (!layer?.enabled || !isPopOutLayer(layer)) continue;
+    const masked = Boolean(options.getMask?.(layer));
+    context.save();
+    clipToPopOutArea(context, { center: geometry.center, radius: seam, popOutImage: masked });
+    drawLayerStage(context, [layer], 'pop', geometry, {
+      ...options,
+      onImage: (drawn, rect, stage, placed) =>
+        options.onImage?.(drawn, rect, 'pop', { ...placed, cutoff }),
+    });
+    context.restore();
+  }
 }
 
 /** Px the popped parts overlap the framed art across the opening's edge (see drawPopOut). */
@@ -428,6 +485,11 @@ export function drawRingSubject(
     fillImage = null,
     fillView = null,
     artAlpha = 1,
+    tokenLayers = [],
+    createCanvas = null,
+    getLayerImage = null,
+    getLayerMask = null,
+    onLayerImage = null,
   },
 ) {
   const { center, ringSize, offset } = getRingGeometry({ size, ringScale });
@@ -464,13 +526,39 @@ export function drawRingSubject(
   // Saved into the subject, the background image covers Foundry's own ring background.
   if (fillImage)
     drawCover(context, fillImage, center - radius, center - radius, radius * 2, fillView);
+  const geometry = { size, center, radius, outerRadius: ringSize / 2 };
+  drawLayerStage(context, tokenLayers, 'behind', geometry, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
   context.globalAlpha = artAlpha;
   context.drawImage(insideImage ?? image, layout.x, layout.y, layout.width, layout.height);
+  context.globalAlpha = 1;
+  drawLayerStage(context, tokenLayers, 'over', geometry, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
   context.restore();
+  drawLayerPopOut(context, tokenLayers, geometry, radius, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
   context.save();
   context.globalAlpha = artAlpha;
   drawPopOut(context, image, layout, { center, radius, popOut, popOutImage, popOutShadow });
   context.restore();
+  drawLayerStage(context, tokenLayers, 'front', geometry, {
+    createCanvas,
+    getImage: getLayerImage,
+    getMask: getLayerMask,
+    onImage: onLayerImage,
+  });
 }
 
 export function buildCreatedTokenFileName(

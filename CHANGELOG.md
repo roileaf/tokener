@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Token Creator: procedural **Layers**. Stack auras, patterns (hexes, scales, stars, stripes, stone, dots), rune circles (behind the creature or on the frame), sparkles, a vignette, and creature effects (shadow, outline, tint). Every layer is drawn by code from a seed, so the same settings always give the same token and the dice button gives a new look. Show, hide, reorder and tune each layer; layers are saved with the token's project and work with painted, custom and dynamic rings.
+- Token Creator: **Variants** roll six versions of the current layers with new seeds and colours (or six made-up sets when there are none) and show them as thumbnails; click one to use it. The dice next to "Add layer" makes up a whole new set.
+- Token Creator: save layer stacks as named **Presets** and apply them to any token.
+- Token Creator: the Layers panel works like Photoshop's. Each row shows a thumbnail of the layer (and of its pop-out mask); click a row to make it the active layer, drag rows to reorder. The active layer's **blend mode** (Multiply, Screen, Overlay, Soft light and more) and opacity sit above the list, and its settings below it. Image layers move and resize right on the preview: drag the picture, or drag a corner handle.
+- Token Creator: **Image** layers put a picture of your choice (an emblem, scenery, an effect) behind the creature or on the frame, with strength, size and position. Variants leave image layers as you placed them. Set an image layer to **Pop out** and the part of it above the frame opening breaks out over the frame, like the creature's own pop-out, while staying under the creature. **Paint what pops out** then lets the brush pick exactly which parts break out (right click or Alt erases), anywhere around the frame; the painted mask moves and scales with the picture and is kept with the layer, its presets and the project.
+
+### Changed
+
+- Token Creator redesign: an icon rail beside the preview now shows one panel at a time (Image, Remove background, Frame, Layers, Animate, and Portrait or Top-down on their tabs) instead of one long scroll of every option. Rarely needed Frame settings (ring effects, breakout room, the pop-out shadow) are folded under "More options", the output size sits next to the save buttons, and layer variants show under the preview. Each layer is one line; click it to open its settings. The window has a flatter, quieter look: no boxed cards, thin dividers between the columns, choices as pills, thin sliders, and one blue accent.
+
 ## 3.2.6 - 2026-11-29
 
 ### Fixed

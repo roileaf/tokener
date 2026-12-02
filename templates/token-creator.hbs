@@ -3,6 +3,7 @@
   data-pop-out='{{#if options.popOut}}true{{else}}false{{/if}}'
   data-edit-target='{{editTarget}}'
   data-portrait-image='{{portraitImage}}'
+  data-panel='{{panel}}'
 >
   <div class='pf2e-tokener-creator-layout'>
     <div class='pf2e-tokener-creator-stage is-empty'>
@@ -201,11 +202,41 @@
           </dl>
         </details>
       </div>
+
+      <div class='pf2e-tokener-creator-card pf2e-tokener-creator-variants-card' data-token-only>
+        <div class='pf2e-tokener-creator-card-head'>
+          <h4>{{labels.layerVariants}}</h4>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-link'
+            data-creator-action='layers-variants'
+            data-tooltip='{{labels.layerVariantsTooltip}}'
+          ><i class='fas fa-shuffle'></i> {{labels.layerVariantsRoll}}</button>
+        </div>
+        <div class='pf2e-tokener-creator-variants' data-layer-variants hidden></div>
+      </div>
     </div>
 
-    <div class='pf2e-tokener-creator-controls'>
+    <div class='pf2e-tokener-creator-side'>
+      <nav class='pf2e-tokener-creator-rail' aria-label='{{labels.panelsLabel}}'>
+        {{#each panels}}
+          <button
+            type='button'
+            class='pf2e-tokener-creator-rail-button'
+            data-creator-action='panel'
+            data-panel-button='{{value}}'
+            data-tooltip='{{label}}'
+            data-tooltip-direction='LEFT'
+            aria-label='{{label}}'
+          >
+            <i class='fas {{icon}}' aria-hidden='true'></i>
+            <span>{{short}}</span>
+          </button>
+        {{/each}}
+      </nav>
+      <div class='pf2e-tokener-creator-controls'>
       {{#if topDown}}
-        <section class='pf2e-tokener-creator-card' data-top-down-only>
+        <section class='pf2e-tokener-creator-card' data-top-down-only data-panel-card='topdown'>
           <h4>{{labels.topDownHeading}}</h4>
           <p class='pf2e-tokener-creator-hint'>{{labels.topDownHint}}</p>
             <div class='pf2e-tokener-creator-topdown' data-stance='{{topDownStanceValue}}'>
@@ -338,7 +369,7 @@
             </div>
         </section>
       {{/if}}
-      <section class='pf2e-tokener-creator-card' data-hide-top-down>
+      <section class='pf2e-tokener-creator-card' data-hide-top-down data-panel-card='image'>
         <h4>{{labels.source}}</h4>
         <div class='pf2e-tokener-creator-row'>
           <button type='button' class='pf2e-tokener-creator-button' data-creator-action='browse'>
@@ -389,6 +420,7 @@
 
       <section
         data-hide-top-down
+        data-panel-card='cutout'
         class='pf2e-tokener-creator-card pf2e-tokener-creator-background'
         data-mode='{{options.backgroundMode}}'
       >
@@ -429,6 +461,7 @@
       <section
         class='pf2e-tokener-creator-card pf2e-tokener-creator-portrait'
         data-portrait-only
+        data-panel-card='portrait'
         data-background='{{options.portraitBackground}}'
       >
         <h4>{{labels.portraitHeading}}</h4>
@@ -478,6 +511,7 @@
 
       <section
         data-token-only
+        data-panel-card='frame'
         class='pf2e-tokener-creator-card pf2e-tokener-creator-frame'
         data-style='{{options.frameStyle}}'
         data-inside='{{options.frameInside}}'
@@ -571,30 +605,6 @@
           </label>
         </div>
 
-        <div class='pf2e-tokener-creator-colors' data-frame-style='ring'>
-          <span>{{labels.ringEffectsTitle}}</span>
-          <label class='pf2e-tokener-creator-check'>
-            <input type='checkbox' name='ringEffects.pulse' {{#if options.ringEffects.pulse}}checked{{/if}} />
-            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
-            <span>{{labels.ringEffectPulse}}</span>
-          </label>
-          <label class='pf2e-tokener-creator-check'>
-            <input type='checkbox' name='ringEffects.gradient' {{#if options.ringEffects.gradient}}checked{{/if}} />
-            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
-            <span>{{labels.ringEffectGradient}}</span>
-          </label>
-          <label class='pf2e-tokener-creator-check'>
-            <input type='checkbox' name='ringEffects.wave' {{#if options.ringEffects.wave}}checked{{/if}} />
-            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
-            <span>{{labels.ringEffectWave}}</span>
-          </label>
-          <label class='pf2e-tokener-creator-check'>
-            <input type='checkbox' name='ringEffects.spectral' {{#if options.ringEffects.spectral}}checked{{/if}} />
-            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
-            <span>{{labels.ringEffectSpectral}}</span>
-          </label>
-        </div>
-        <p class='pf2e-tokener-creator-hint' data-frame-style='ring'>{{labels.ringEffectsHint}}</p>
 
         <span class='pf2e-tokener-creator-label'>{{labels.frameInside}}</span>
         <div class='pf2e-tokener-creator-segmented'>
@@ -674,6 +684,33 @@
           <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
           <span>{{labels.popOut}}</span>
         </label>
+        <details class='pf2e-tokener-creator-more' data-more-options>
+          <summary>{{labels.moreOptions}}</summary>
+          <div class='pf2e-tokener-creator-more-body'>
+        <div class='pf2e-tokener-creator-colors' data-frame-style='ring'>
+          <span class='pf2e-tokener-creator-label'>{{labels.ringEffectsTitle}}</span>
+          <label class='pf2e-tokener-creator-check'>
+            <input type='checkbox' name='ringEffects.pulse' {{#if options.ringEffects.pulse}}checked{{/if}} />
+            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
+            <span>{{labels.ringEffectPulse}}</span>
+          </label>
+          <label class='pf2e-tokener-creator-check'>
+            <input type='checkbox' name='ringEffects.gradient' {{#if options.ringEffects.gradient}}checked{{/if}} />
+            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
+            <span>{{labels.ringEffectGradient}}</span>
+          </label>
+          <label class='pf2e-tokener-creator-check'>
+            <input type='checkbox' name='ringEffects.wave' {{#if options.ringEffects.wave}}checked{{/if}} />
+            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
+            <span>{{labels.ringEffectWave}}</span>
+          </label>
+          <label class='pf2e-tokener-creator-check'>
+            <input type='checkbox' name='ringEffects.spectral' {{#if options.ringEffects.spectral}}checked{{/if}} />
+            <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
+            <span>{{labels.ringEffectSpectral}}</span>
+          </label>
+        </div>
+        <p class='pf2e-tokener-creator-hint' data-frame-style='ring'>{{labels.ringEffectsHint}}</p>
         <label class='pf2e-tokener-creator-slider' data-pop-out-tools data-tooltip='{{labels.breakoutRoomTooltip}}'>
           <span>{{labels.breakoutRoom}}</span>
           <span class='pf2e-tokener-creator-value'>{{options.breakoutRoom}}%</span>
@@ -685,10 +722,90 @@
           <span>{{labels.popOutShadow}}</span>
         </label>
         <p class='pf2e-tokener-creator-hint' data-pop-out-tools>{{labels.maskHint}}</p>
+          </div>
+        </details>
+      </section>
+
+      <section
+        data-token-only
+        data-panel-card='layers'
+        class='pf2e-tokener-creator-card pf2e-tokener-creator-layers'
+      >
+        <div class='pf2e-tokener-creator-card-head'>
+          <h4>{{labels.layersTitle}}</h4>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-icon-button'
+            data-creator-action='layers-generate'
+            data-tooltip='{{labels.layersGenerateTooltip}}'
+            aria-label='{{labels.layersGenerateTooltip}}'
+          ><i class='fas fa-dice'></i></button>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-icon-button'
+            data-creator-action='layer-menu'
+            data-tooltip='{{labels.layerAdd}}'
+            aria-label='{{labels.layerAdd}}'
+            aria-expanded='false'
+          ><i class='fas fa-plus'></i></button>
+        </div>
+        <div class='pf2e-tokener-creator-layer-menu' data-layer-menu hidden>
+          {{#each layerTypes}}
+            <button type='button' data-creator-action='layer-add' data-type='{{value}}'>
+              <i class='fas {{icon}}' aria-hidden='true'></i>
+              <span>{{label}}</span>
+            </button>
+          {{/each}}
+        </div>
+        <div class='pf2e-tokener-creator-layer-toolbar' data-layer-toolbar hidden>
+          <select name='layerBlend' aria-label='{{labels.layerBlend}}' data-layer-blend>
+            {{#each layerBlends}}
+              <option value='{{value}}'>{{label}}</option>
+            {{/each}}
+          </select>
+          <label class='pf2e-tokener-creator-layer-opacity'>
+            <span>{{labels.layerOpacity}}</span>
+            <input type='number' name='layerOpacity' min='0' max='100' step='1' data-layer-opacity />
+            <span>%</span>
+          </label>
+        </div>
+        <div class='pf2e-tokener-creator-layer-list' data-layer-list></div>
+        <p class='pf2e-tokener-creator-hint' data-layer-empty>{{labels.layersEmpty}}</p>
+        <div class='pf2e-tokener-creator-layer-props' data-layer-props hidden></div>
+        <div class='pf2e-tokener-creator-preset-row'>
+          <span class='pf2e-tokener-creator-preset-label'>{{labels.layerPresets}}</span>
+          <select name='layerPreset' aria-label='{{labels.layerPresets}}' data-layer-presets></select>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-icon-button'
+            data-creator-action='layer-preset-save'
+            data-tooltip='{{labels.layerPresetSave}}'
+            aria-label='{{labels.layerPresetSave}}'
+          ><i class='fas fa-floppy-disk'></i></button>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-icon-button'
+            data-creator-action='layer-preset-delete'
+            data-layer-preset-delete
+            data-tooltip='{{labels.layerPresetDelete}}'
+            aria-label='{{labels.layerPresetDelete}}'
+            hidden
+          ><i class='fas fa-trash'></i></button>
+        </div>
+        <div class='pf2e-tokener-creator-preset-name' data-layer-preset-name hidden>
+          <input type='text' name='layerPresetName' placeholder='{{labels.layerPresetName}}' maxlength='40' />
+          <button
+            type='button'
+            class='pf2e-tokener-creator-icon-button'
+            data-creator-action='layer-preset-confirm'
+            aria-label='{{labels.layerPresetSave}}'
+          ><i class='fas fa-check'></i></button>
+        </div>
       </section>
 
       <section
         data-hide-portrait
+        data-panel-card='animate'
         class='pf2e-tokener-creator-card pf2e-tokener-creator-animate'
         data-available='{{#if animation.available}}true{{else}}false{{/if}}'
       >
@@ -877,24 +994,21 @@
         <p class='pf2e-tokener-creator-hint' data-animation-available>{{labels.animateHint}}</p>
         <p class='pf2e-tokener-creator-hint' data-animation-unavailable>{{labels.animateUnavailable}}</p>
       </section>
-
-      <section class='pf2e-tokener-creator-card' data-hide-portrait>
-        <h4>{{labels.output}}</h4>
-        <div class='pf2e-tokener-creator-segmented'>
-          {{#each outputSizes}}
-            <label>
-              <input type='radio' name='outputSize' value='{{value}}' {{#if selected}}checked{{/if}} />
-              <span>{{label}}</span>
-            </label>
-          {{/each}}
-        </div>
-      </section>
+      </div>
     </div>
   </div>
 
   <footer class='pf2e-tokener-creator-footer'>
     <p class='pf2e-tokener-creator-status' aria-live='polite'></p>
     <div class='pf2e-tokener-creator-actions'>
+      <label class='pf2e-tokener-creator-output' data-hide-portrait data-tooltip='{{labels.output}}'>
+        <i class='fas fa-expand' aria-hidden='true'></i>
+        <select name='outputSize' aria-label='{{labels.output}}'>
+          {{#each outputSizes}}
+            <option value='{{value}}' {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
       <button type='button' class='pf2e-tokener-creator-button is-secondary' data-creator-action='save'>
         <i class='fas fa-floppy-disk'></i>
         {{labels.save}}

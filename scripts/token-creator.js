@@ -34,6 +34,7 @@ import {
   CREATED_TOKEN_FOLDER_SETTING_KEY,
   MODULE_ID,
   TOKEN_CREATOR_DEFAULTS_SETTING_KEY,
+  TOKEN_CREATOR_LAYER_PRESETS_SETTING_KEY,
   TOKEN_CREATOR_RECENT_RINGS_SETTING_KEY,
 } from './constants.js';
 import {
@@ -169,6 +170,26 @@ import {
   previewPointToImage,
   viewportPointToToken,
 } from './token-composer.js';
+import {
+  applyCreatureLayers,
+  createLayer,
+  drawLayerStage,
+  generateLayerStack,
+  getLayerFields,
+  getLayerPlaces,
+  getLayerStage,
+  LAYER_BLENDS,
+  LAYER_MASK_MAX_LENGTH,
+  LAYER_OFFSET_MAX,
+  LAYER_SCALE_MAX,
+  LAYER_SCALE_MIN,
+  LAYER_TYPES,
+  MAX_LAYERS,
+  normalizeLayers,
+  PATTERN_STYLES,
+  randomSeed,
+  rollVariants,
+} from './token-layers.js';
 import { clamp, getDocumentActor, localize, normalizeHudElement, numberOr } from './utils.js';
 
 const CREATOR_TEMPLATE = 'modules/pf2e-tokener/templates/token-creator.hbs';
@@ -351,6 +372,7 @@ export const DEFAULT_TOKEN_CREATOR_OPTIONS = Object.freeze({
   portraitBackground: 'original',
   portraitColor: '#1b1b1b',
   animatePortrait: false,
+  layers: Object.freeze([]),
 });
 
 // Up to 150% so a breath or a ray set free has space past the frame; Auto compose still plans
@@ -384,6 +406,12 @@ export function registerTokenCreatorSettings(settings = globalThis.game?.setting
     onChange: () => syncCreatedTokenSubjectPath(),
   });
   settings?.register?.(MODULE_ID, TOKEN_CREATOR_RECENT_RINGS_SETTING_KEY, {
+    scope: 'client',
+    config: false,
+    type: Array,
+    default: [],
+  });
+  settings?.register?.(MODULE_ID, TOKEN_CREATOR_LAYER_PRESETS_SETTING_KEY, {
     scope: 'client',
     config: false,
     type: Array,
@@ -455,6 +483,7 @@ export function normalizeTokenCreatorOptions(value = {}) {
       : defaults.portraitBackground,
     portraitColor: normalizeColor(options.portraitColor, defaults.portraitColor),
     animatePortrait: Boolean(options.animatePortrait),
+    layers: normalizeLayers(options.layers),
   };
 }
 
@@ -626,6 +655,9 @@ export function getTokenCreatorApplicationClass() {
     async _onRender(context, options) {
       await super._onRender?.(context, options);
       activateCreatorListeners(this);
+      setCreatorPanel(this);
+      syncMoreOptions(this);
+      syncLayerControls(this);
       startAnimationSupportProbe(this);
       if (!this.source && !this._initialSourceRequested) {
         this._initialSourceRequested = true;
@@ -669,6 +701,13 @@ function prepareCreatorContext(app) {
       label: formatZoom(getActiveView(app).zoom),
     },
     editTarget: app.editTarget,
+    panel: getCreatorPanel(app),
+    panels: CREATOR_PANELS.map((panel) => ({
+      value: panel.value,
+      icon: panel.icon,
+      label: localize(`Creator.Panel.${panel.value}`, panel.value),
+      short: localize(`Creator.PanelShort.${panel.value}`, panel.value),
+    })),
     canFlip: canFlip(app),
     editTargets: EDIT_TARGETS.filter(
       (target) => target.value !== 'topdown' || isTopDownEnabled(),
@@ -730,6 +769,15 @@ function prepareCreatorContext(app) {
     frameImageSrc: options.frameImage ? getAssetRoute(options.frameImage) : '',
     fillImageSrc: options.fillImage ? getAssetRoute(options.fillImage) : '',
     recentRings: getRecentRings(options),
+    layerBlends: LAYER_BLENDS.map((blend) => ({
+      value: blend,
+      label: localize(`Creator.Layers.Blend.${blend}`, blend),
+    })),
+    layerTypes: LAYER_TYPES.map((type) => ({
+      value: type,
+      icon: LAYER_ICONS[type],
+      label: localize(`Creator.Layers.Type.${type}`, type),
+    })),
     frameInsides: FRAME_INSIDES.map((mode) => ({
       value: mode,
       label: localize(`Creator.FrameInside.${mode}`, mode),
@@ -909,6 +957,30 @@ function prepareCreatorContext(app) {
         'AI mode downloads a background removal model (~7 MB) on first use.',
       ),
       frame: localize('Creator.Frame', 'Frame'),
+      layersTitle: localize('Creator.Layers.Title', 'Layers'),
+      layerBlend: localize('Creator.Layers.Field.blend', 'Blend mode'),
+      layerOpacity: localize('Creator.Layers.Opacity', 'Opacity'),
+      panelsLabel: localize('Creator.PanelsLabel', 'Creator panels'),
+      moreOptions: localize('Creator.MoreOptions', 'More options'),
+      layerVariantsTooltip: localize(
+        'Creator.Layers.VariantsTooltip',
+        'Six versions of the current layers with new seeds and colours. Click one to use it.',
+      ),
+      layerPresetDelete: localize('Creator.Layers.PresetDelete', 'Delete preset'),
+      layerAdd: localize('Creator.Layers.Add', 'Add layer'),
+      layersGenerateTooltip: localize(
+        'Creator.Layers.GenerateTooltip',
+        'Make up a new set of layers',
+      ),
+      layersEmpty: localize(
+        'Creator.Layers.Empty',
+        'No layers yet. Add one, or roll the dice for a made-up set.',
+      ),
+      layerVariants: localize('Creator.Layers.Variants', 'Variants'),
+      layerVariantsRoll: localize('Creator.Layers.VariantsRoll', 'Roll'),
+      layerPresets: localize('Creator.Layers.Presets', 'Preset'),
+      layerPresetName: localize('Creator.Layers.PresetName', 'Preset name'),
+      layerPresetSave: localize('Creator.Layers.PresetSave', 'Save these layers as a preset'),
       borderWidth: localize('Creator.BorderWidth', 'Border width'),
       borderColor: localize('Creator.BorderColor', 'Border colour'),
       frameImage: localize('Creator.FrameImage', 'Choose ring image'),
@@ -1184,11 +1256,62 @@ function activateCreatorListeners(app) {
   root.addEventListener('input', (event) => handleCreatorInput(app, event));
   root.addEventListener('change', (event) => void handleCreatorChange(app, event));
   root.addEventListener('click', (event) => void handleCreatorClick(app, event));
+  bindLayerDragging(app, root);
 
   const canvas = root.querySelector('.pf2e-tokener-creator-preview');
   if (canvas) bindPreviewInteractions(app, canvas);
   syncMaskControls(app);
   syncAnimationControls(app);
+}
+
+/** Layer rows drag up and down the list to change the stack order, as in Photoshop. */
+function bindLayerDragging(app, root) {
+  const clearMarks = () =>
+    root
+      .querySelectorAll('.is-drop-above, .is-drop-below, .is-dragging')
+      .forEach((row) => row.classList.remove('is-drop-above', 'is-drop-below', 'is-dragging'));
+  const rowAt = (event) => event.target?.closest?.('[data-layer-row]');
+  const isBelow = (row, event) => {
+    const box = row.getBoundingClientRect();
+    return event.clientY > box.top + box.height / 2;
+  };
+  root.addEventListener('dragstart', (event) => {
+    const row = rowAt(event);
+    if (!row) return;
+    app._dragLayerId = row.dataset.layerRow;
+    row.classList.add('is-dragging');
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', app._dragLayerId);
+    }
+  });
+  root.addEventListener('dragover', (event) => {
+    const row = rowAt(event);
+    if (!row || !app._dragLayerId) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const below = isBelow(row, event);
+    root.querySelectorAll('.is-drop-above, .is-drop-below').forEach((other) => {
+      if (other !== row) other.classList.remove('is-drop-above', 'is-drop-below');
+    });
+    row.classList.toggle('is-drop-above', !below);
+    row.classList.toggle('is-drop-below', below);
+  });
+  root.addEventListener('drop', (event) => {
+    const row = rowAt(event);
+    const id = app._dragLayerId;
+    if (!row || !id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const below = isBelow(row, event);
+    app._dragLayerId = null;
+    clearMarks();
+    moveLayerTo(app, id, row.dataset.layerRow, below);
+  });
+  root.addEventListener('dragend', () => {
+    app._dragLayerId = null;
+    clearMarks();
+  });
 }
 
 function bindPreviewInteractions(app, canvas) {
@@ -1263,6 +1386,27 @@ function bindPreviewInteractions(app, canvas) {
         drag = { mode, region: key, last: point };
         paintEffectRegion(app, key, point, point, mode);
       }
+      canvas.setPointerCapture?.(event.pointerId);
+      return;
+    }
+    // In the Layers panel the active picture moves and resizes on the preview, as in Photoshop.
+    const layerHit =
+      event.button === 0 ? hitLayerBox(app, getTokenPoint(app, canvas, event)) : null;
+    if (layerHit) {
+      event.preventDefault();
+      stopAnimationPlayback(app);
+      drag = startLayerDrag(layerHit, getTokenPoint(app, canvas, event));
+      canvas.setPointerCapture?.(event.pointerId);
+      return;
+    }
+    // Painting an image layer's pop-out takes the brush from every other tool.
+    if (getMaskLayer(app) && (event.button === 0 || event.button === 2)) {
+      event.preventDefault();
+      stopAnimationPlayback(app);
+      const mode = getLayerMaskStrokeMode(event);
+      const point = getTokenPoint(app, canvas, event);
+      drag = { mode, layerMask: true, last: point };
+      paintLayerMask(app, point, point, mode);
       canvas.setPointerCapture?.(event.pointerId);
       return;
     }
@@ -1341,8 +1485,13 @@ function bindPreviewInteractions(app, canvas) {
   canvas.addEventListener('pointermove', (event) => {
     updatePointer(event);
     if (!drag) {
+      syncLayerCursor(app, canvas, getTokenPoint(app, canvas, event));
       syncBrushCursor(app);
       renderCreatorPreview(app);
+      return;
+    }
+    if (drag.layerMove) {
+      dragLayer(app, drag, getTokenPoint(app, canvas, event));
       return;
     }
     if (drag.view) {
@@ -1384,7 +1533,8 @@ function bindPreviewInteractions(app, canvas) {
     }
     if (drag.mode) {
       const point = getTokenPoint(app, canvas, event);
-      if (drag.pick) paintTopDownPick(app, drag.last, point, drag.mode);
+      if (drag.layerMask) paintLayerMask(app, drag.last, point, drag.mode);
+      else if (drag.pick) paintTopDownPick(app, drag.last, point, drag.mode);
       else if (drag.repaint) paintRepaintMask(app, drag.last, point, drag.mode);
       else if (drag.cleanup) paintCleanup(app, drag.last, point, drag.mode);
       else if (drag.region) paintEffectRegion(app, drag.region, drag.last, point, drag.mode);
@@ -1409,6 +1559,11 @@ function bindPreviewInteractions(app, canvas) {
     if (drag?.lasso) fillEffectRegionLasso(app, drag.region, drag.lasso, drag.mode);
     app._lasso = null;
     if (drag?.region) finishRegionStroke(app);
+    if (drag?.layerMask) commitLayerMask(app);
+    if (drag?.layerMove) {
+      saveCreatorDefaults(app.creatorOptions);
+      renderLayerList(app);
+    }
     if (drag?.pick) {
       app._pickErasing = false;
       const source = getPortraitWorkspace(app)?.source;
@@ -1561,6 +1716,17 @@ export function handleCreatorInput(app, event) {
     updateEffectParam(app, target);
     return;
   }
+  if (target?.dataset?.layerParam) {
+    updateLayerParam(app, target);
+    return;
+  }
+  if (name === 'layerOpacity') {
+    const layer = getSelectedLayer(app);
+    const value = Number(target.value);
+    if (layer && Number.isFinite(value))
+      setLayerValues(app, layer.id, { opacity: clamp(value, 0, 100) / 100 });
+    return;
+  }
   if (name === 'zoom') {
     setCreatorZoom(app, Number(target.value));
     return;
@@ -1660,6 +1826,26 @@ export async function handleCreatorChange(app, event) {
     return;
   }
   if (target?.dataset?.effectParam) return;
+  if (target?.name === 'layerOpacity' || target?.name === 'layerBlend') {
+    const layer = getSelectedLayer(app);
+    if (layer && target.name === 'layerBlend')
+      setLayerValues(app, layer.id, { blend: target.value });
+    saveCreatorDefaults(app.creatorOptions);
+    // The row names a blend mode other than Normal; the opacity box shows what was kept.
+    renderLayerList(app);
+    return;
+  }
+  if (target?.name === 'layerPreset') {
+    applyLayerPreset(app, target.value === '' ? -1 : Number(target.value));
+    return;
+  }
+  if (target?.dataset?.layerParam) {
+    updateLayerParam(app, target);
+    saveCreatorDefaults(app.creatorOptions);
+    // A new style or place changes which settings the layer shows.
+    if (target.type === 'radio') syncLayerControls(app);
+    return;
+  }
   if (target?.name === 'animationEase') {
     if (KEYFRAME_EASES.includes(target.value)) setPrimaryKeyframe(app, { ease: target.value });
     return;
@@ -1727,6 +1913,59 @@ async function handleCreatorClick(app, event) {
       return;
     case 'fill-reset':
       setFillView(app, { fillZoom: 1, fillOffsetX: 0, fillOffsetY: 0 });
+      return;
+    case 'panel':
+      setCreatorPanel(app, button.dataset.panelButton);
+      return;
+    case 'layer-menu':
+      toggleLayerMenu(app);
+      return;
+    case 'layer-add':
+      addLayer(app, button.dataset.type);
+      return;
+    case 'layer-image-browse':
+      openLayerImagePicker(app, button.dataset.layerId);
+      return;
+    case 'layer-mask-paint':
+      setMaskLayer(
+        app,
+        app._maskLayerId === button.dataset.layerId ? null : button.dataset.layerId,
+      );
+      return;
+    case 'layer-mask-reset':
+      resetLayerMask(app, button.dataset.layerId);
+      return;
+    case 'layer-open':
+      app._openLayerId = button.dataset.layerId;
+      renderLayerList(app);
+      renderCreatorPreview(app);
+      return;
+    case 'layer-preset-confirm':
+      saveLayerPreset(app);
+      return;
+    case 'layers-generate':
+      setLayers(app, generateLayerStack(randomSeed()));
+      return;
+    case 'layer-toggle':
+    case 'layer-up':
+    case 'layer-down':
+    case 'layer-reseed':
+    case 'layer-remove':
+      editLayer(app, button.dataset.layerId, button.dataset.creatorAction);
+      return;
+    case 'layers-variants':
+      rollLayerVariants(app);
+      return;
+    case 'layer-variant': {
+      const variant = app._layerVariants?.[Number(button.dataset.index)];
+      if (variant) setLayers(app, variant, { keepVariants: true });
+      return;
+    }
+    case 'layer-preset-save':
+      toggleLayerPresetName(app);
+      return;
+    case 'layer-preset-delete':
+      deleteLayerPreset(app, app._layerPresetIndex);
       return;
     case 'upload':
       getCreatorRoot(app)?.querySelector('input[name="upload"]')?.click();
@@ -1984,6 +2223,620 @@ function getRecentRings(options) {
   }));
 }
 
+/* -------------------------------------------- */
+/*  Side panels                                 */
+/* -------------------------------------------- */
+
+/**
+ * The side panels, in rail order, and the tabs each one belongs to. Only one panel shows at a
+ * time; the rail switches between them.
+ */
+export const CREATOR_PANELS = Object.freeze([
+  { value: 'topdown', icon: 'fa-circle-down', targets: ['topdown'] },
+  { value: 'image', icon: 'fa-image', targets: ['token', 'portrait'] },
+  { value: 'cutout', icon: 'fa-scissors', targets: ['token', 'portrait'] },
+  { value: 'portrait', icon: 'fa-image-portrait', targets: ['portrait'] },
+  { value: 'frame', icon: 'fa-circle-dot', targets: ['token'] },
+  { value: 'layers', icon: 'fa-layer-group', targets: ['token'] },
+  { value: 'animate', icon: 'fa-person-running', targets: ['token', 'topdown'] },
+]);
+
+/** The panels a tab shows, in rail order. */
+export function getAvailablePanels(editTarget, { topDown = true } = {}) {
+  return CREATOR_PANELS.filter(
+    (panel) => panel.targets.includes(editTarget) && (panel.value !== 'topdown' || topDown),
+  ).map((panel) => panel.value);
+}
+
+/** The panel to show on a tab: the one asked for when the tab has it, else the tab's first. */
+export function resolveCreatorPanel(panel, editTarget, options) {
+  const available = getAvailablePanels(editTarget, options);
+  return available.includes(panel) ? panel : (available[0] ?? 'image');
+}
+
+function getCreatorPanel(app) {
+  return resolveCreatorPanel(app._panel, app.editTarget ?? 'token', {
+    topDown: isTopDownEnabled(),
+  });
+}
+
+/** "More options" in Frame holds ring effects and pop-out extras; hidden when neither applies. */
+function syncMoreOptions(app) {
+  const { frameStyle, popOut } = app.creatorOptions;
+  getCreatorRoot(app)
+    ?.querySelector('[data-more-options]')
+    ?.toggleAttribute('hidden', !(frameStyle === 'ring' || popOut));
+}
+
+function setCreatorPanel(app, panel) {
+  if (panel) app._panel = panel;
+  const shown = getCreatorPanel(app);
+  const root = getCreatorRoot(app);
+  getCreatorSection(app)?.setAttribute('data-panel', shown);
+  const available = getAvailablePanels(app.editTarget ?? 'token', { topDown: isTopDownEnabled() });
+  root?.querySelectorAll('[data-panel-button]').forEach((button) => {
+    const value = button.dataset.panelButton;
+    button.toggleAttribute('hidden', !available.includes(value));
+    button.classList.toggle('is-active', value === shown);
+    button.setAttribute('aria-pressed', value === shown ? 'true' : 'false');
+  });
+  // Each panel starts at its top.
+  if (panel) {
+    const controls = root?.querySelector('.pf2e-tokener-creator-controls');
+    if (controls) controls.scrollTop = 0;
+    // The Layers panel draws the active picture's move box on the preview.
+    renderCreatorPreview(app);
+  }
+}
+
+/* -------------------------------------------- */
+/*  Procedural layers panel                     */
+/* -------------------------------------------- */
+
+const LAYER_VARIANT_COUNT = 6;
+const LAYER_VARIANT_SIZE = 72;
+const LAYER_PRESET_LIMIT = 24;
+const LAYER_ICONS = Object.freeze({
+  aura: 'fa-sun',
+  pattern: 'fa-border-all',
+  runes: 'fa-circle-notch',
+  sparkles: 'fa-star',
+  vignette: 'fa-circle-half-stroke',
+  shadow: 'fa-cloud',
+  outline: 'fa-pen',
+  tint: 'fa-droplet',
+  image: 'fa-image',
+});
+
+function setLayers(app, layers, { keepVariants = false } = {}) {
+  app.creatorOptions = normalizeTokenCreatorOptions({ ...app.creatorOptions, layers });
+  if (!keepVariants) app._layerVariants = null;
+  saveCreatorDefaults(app.creatorOptions);
+  syncLayerControls(app);
+  renderCreatorPreview(app);
+}
+
+function toggleLayerMenu(app, open) {
+  const root = getCreatorRoot(app);
+  const menu = root?.querySelector('[data-layer-menu]');
+  if (!menu) return;
+  const show = open ?? menu.hasAttribute('hidden');
+  menu.toggleAttribute('hidden', !show);
+  root
+    .querySelector('[data-creator-action="layer-menu"]')
+    ?.setAttribute('aria-expanded', show ? 'true' : 'false');
+}
+
+function addLayer(app, type) {
+  toggleLayerMenu(app, false);
+  const layers = app.creatorOptions.layers;
+  if (layers.length >= MAX_LAYERS) {
+    setCreatorStatus(
+      app,
+      localize('Creator.Layers.Full', 'A token can have up to {count} layers.').replace(
+        '{count}',
+        String(MAX_LAYERS),
+      ),
+      true,
+    );
+    return;
+  }
+  const layer = createLayer(LAYER_TYPES.includes(type) ? type : LAYER_TYPES[0]);
+  // New layers go on top of the stack and open, ready to tune.
+  app._openLayerId = layer.id;
+  setLayers(app, [...layers, layer]);
+  if (layer.type === 'image') openLayerImagePicker(app, layer.id);
+}
+
+function openLayerImagePicker(app, id) {
+  const FilePicker = getFilePickerImplementation();
+  const layer = app.creatorOptions.layers.find((entry) => entry.id === id);
+  if (!FilePicker || !layer) return;
+  new FilePicker({
+    type: 'image',
+    current: layer.path || '',
+    callback: (path) =>
+      setLayers(
+        app,
+        app.creatorOptions.layers.map((entry) =>
+          entry.id === id ? { ...entry, path: normalizePath(path) } : entry,
+        ),
+        { keepVariants: true },
+      ),
+  }).render(true);
+}
+
+/** The panel lists the top layer first; the stack is kept bottom first, so "up" moves later. */
+function editLayer(app, id, action) {
+  const layers = [...app.creatorOptions.layers];
+  const index = layers.findIndex((layer) => layer.id === id);
+  if (index < 0) return;
+  const layer = layers[index];
+  if (action === 'layer-remove') layers.splice(index, 1);
+  else if (action === 'layer-toggle') layers[index] = { ...layer, enabled: !layer.enabled };
+  else if (action === 'layer-reseed') layers[index] = { ...layer, seed: randomSeed() };
+  else {
+    const to = action === 'layer-up' ? index + 1 : index - 1;
+    if (to < 0 || to >= layers.length) return;
+    [layers[index], layers[to]] = [layers[to], layers[index]];
+  }
+  setLayers(app, layers);
+}
+
+function updateLayerParam(app, input) {
+  const id = input.dataset.layerId;
+  const key = input.dataset.layerParam;
+  const value = input.type === 'range' ? Number(input.value) : input.value;
+  const layers = app.creatorOptions.layers.map((layer) =>
+    layer.id === id ? { ...layer, [key]: value } : layer,
+  );
+  app.creatorOptions = normalizeTokenCreatorOptions({ ...app.creatorOptions, layers });
+  const label = input
+    .closest?.('.pf2e-tokener-creator-slider')
+    ?.querySelector('.pf2e-tokener-creator-value');
+  if (label) label.textContent = formatLayerValue(key, value);
+  // The row's thumbnail follows the layer's settings.
+  drawLayerThumbs(app, id);
+  renderCreatorPreview(app);
+}
+
+function formatLayerValue(key, value) {
+  if (key === 'scale') return `${Number(value).toFixed(2)}x`;
+  if (key === 'offsetX' || key === 'offsetY') {
+    const percent = Math.round(Number(value) * 100);
+    return `${percent > 0 ? '+' : ''}${percent}%`;
+  }
+  return `${Math.round(Number(value) * 100)}%`;
+}
+
+/** Variants of the current layers, or made-up sets when there are none yet. */
+function rollLayerVariants(app) {
+  const seed = randomSeed();
+  const layers = app.creatorOptions.layers;
+  app._layerVariants = layers.length
+    ? rollVariants(layers, seed, LAYER_VARIANT_COUNT)
+    : Array.from({ length: LAYER_VARIANT_COUNT }, (_, index) =>
+        generateLayerStack(seed + index * 7919),
+      );
+  renderLayerVariants(app);
+}
+
+function readLayerPresets() {
+  const presets = readSetting(TOKEN_CREATOR_LAYER_PRESETS_SETTING_KEY);
+  return Array.isArray(presets)
+    ? presets
+        .filter((preset) => preset && typeof preset.name === 'string')
+        .map((preset) => ({ name: preset.name, layers: normalizeLayers(preset.layers) }))
+    : [];
+}
+
+function writeLayerPresets(presets) {
+  try {
+    void globalThis.game?.settings?.set?.(
+      MODULE_ID,
+      TOKEN_CREATOR_LAYER_PRESETS_SETTING_KEY,
+      presets.slice(0, LAYER_PRESET_LIMIT),
+    );
+  } catch {}
+}
+
+function toggleLayerPresetName(app) {
+  const root = getCreatorRoot(app);
+  const row = root?.querySelector('[data-layer-preset-name]');
+  if (!row) return;
+  if (!app.creatorOptions.layers.length) {
+    setCreatorStatus(app, localize('Creator.Layers.PresetEmpty', 'Add a layer first.'), true);
+    return;
+  }
+  const show = row.hasAttribute('hidden');
+  row.toggleAttribute('hidden', !show);
+  if (show) row.querySelector('input')?.focus?.();
+}
+
+function saveLayerPreset(app) {
+  const layers = app.creatorOptions.layers;
+  if (!layers.length) {
+    setCreatorStatus(app, localize('Creator.Layers.PresetEmpty', 'Add a layer first.'), true);
+    return;
+  }
+  const root = getCreatorRoot(app);
+  const input = root?.querySelector('input[name="layerPresetName"]');
+  const presets = readLayerPresets();
+  const name =
+    String(input?.value ?? '')
+      .trim()
+      .slice(0, 40) ||
+    localize('Creator.Layers.PresetDefaultName', 'Preset {count}').replace(
+      '{count}',
+      String(presets.length + 1),
+    );
+  // A preset with the same name is replaced.
+  const next = [{ name, layers }, ...presets.filter((preset) => preset.name !== name)];
+  writeLayerPresets(next);
+  app._layerPresets = next.slice(0, LAYER_PRESET_LIMIT);
+  app._layerPresetIndex = 0;
+  if (input) input.value = '';
+  root?.querySelector('[data-layer-preset-name]')?.setAttribute('hidden', '');
+  renderLayerPresets(app);
+}
+
+function applyLayerPreset(app, index) {
+  const preset = (app._layerPresets ?? readLayerPresets())[index];
+  app._layerPresetIndex = preset ? index : -1;
+  if (preset)
+    setLayers(
+      app,
+      preset.layers.map((layer) => ({ ...layer, id: undefined })),
+    );
+  else renderLayerPresets(app);
+}
+
+function deleteLayerPreset(app, index) {
+  const presets = [...(app._layerPresets ?? readLayerPresets())];
+  if (!presets[index]) return;
+  presets.splice(index, 1);
+  writeLayerPresets(presets);
+  app._layerPresets = presets;
+  app._layerPresetIndex = -1;
+  renderLayerPresets(app);
+}
+
+function syncLayerControls(app) {
+  renderLayerList(app);
+  renderLayerVariants(app);
+  renderLayerPresets(app);
+}
+
+function renderLayerList(app) {
+  const root = getCreatorRoot(app);
+  const list = root?.querySelector('[data-layer-list]');
+  if (!list) return;
+  const layers = app.creatorOptions.layers ?? [];
+  // As in Photoshop, one layer is always the active one while there are any: the top one by default.
+  if (!layers.some((layer) => layer.id === app._openLayerId))
+    app._openLayerId = layers.at(-1)?.id ?? null;
+  const selected = getSelectedLayer(app);
+  // Top layer first, as in an image editor.
+  list.innerHTML = [...layers]
+    .reverse()
+    .map((layer) =>
+      renderLayerRow(layer, layer.id === app._openLayerId, layer.id === app._maskLayerId),
+    )
+    .join('');
+  root.querySelector('[data-layer-empty]')?.toggleAttribute('hidden', layers.length > 0);
+  syncLayerToolbar(app, selected);
+  const props = root.querySelector('[data-layer-props]');
+  if (props) {
+    const shown = selected ? layers.length - 1 - layers.indexOf(selected) : 0;
+    props.innerHTML = selected
+      ? renderLayerProps(selected, shown, layers.length, selected.id === app._maskLayerId)
+      : '';
+    props.toggleAttribute('hidden', !selected);
+  }
+  drawLayerThumbs(app);
+}
+
+function getSelectedLayer(app) {
+  return app.creatorOptions.layers?.find((layer) => layer.id === app._openLayerId) ?? null;
+}
+
+/** Blend mode and opacity above the list act on the active layer, as in Photoshop. */
+function syncLayerToolbar(app, layer = getSelectedLayer(app)) {
+  const root = getCreatorRoot(app);
+  const toolbar = root?.querySelector('[data-layer-toolbar]');
+  if (!toolbar) return;
+  toolbar.toggleAttribute('hidden', !layer);
+  const blend = toolbar.querySelector('[data-layer-blend]');
+  if (blend) {
+    const usable = Boolean(layer && getLayerFields(layer.type).blend);
+    blend.value = usable ? layer.blend : 'normal';
+    blend.disabled = !usable;
+  }
+  const opacity = toolbar.querySelector('[data-layer-opacity]');
+  if (opacity && layer && globalThis.document?.activeElement !== opacity)
+    opacity.value = String(Math.round(layer.opacity * 100));
+}
+
+/** Sets settings of one layer while dragging or typing, without rebuilding the panel. */
+function setLayerValues(app, id, values) {
+  app.creatorOptions = normalizeTokenCreatorOptions({
+    ...app.creatorOptions,
+    layers: app.creatorOptions.layers.map((layer) =>
+      layer.id === id ? { ...layer, ...values } : layer,
+    ),
+  });
+  drawLayerThumbs(app, id);
+  renderCreatorPreview(app);
+}
+
+/**
+ * One line of the list, as in Photoshop: show/hide, a thumbnail of the layer (and of its pop-out
+ * mask), its name. Clicking it makes it the active layer; rows drag to reorder.
+ */
+function renderLayerRow(layer, selected = false, painting = false) {
+  const id = escapeAttribute(layer.id);
+  const name = localize(`Creator.Layers.Type.${layer.type}`, layer.type);
+  const detail =
+    layer.type === 'image'
+      ? layer.path
+        ? getFileLabel(layer.path)
+        : localize('Creator.Layers.NoImage', 'No image chosen')
+      : layer.type === 'pattern'
+        ? localize(`Creator.Layers.Style.${layer.style}`, layer.style)
+        : layer.type === 'runes' && layer.place === 'front'
+          ? localize('Creator.Layers.Place.front', 'On the frame')
+          : '';
+  const toggle = escapeAttribute(localize('Creator.Layers.Toggle', 'Show or hide'));
+  const thumb =
+    getLayerStage(layer) === 'creature'
+      ? `<span class="pf2e-tokener-creator-layer-thumb is-icon" aria-hidden="true"><i class="fas ${LAYER_ICONS[layer.type]}"></i></span>`
+      : `<canvas class="pf2e-tokener-creator-layer-thumb" data-layer-thumb="${id}" width="${LAYER_THUMB_SIZE}" height="${LAYER_THUMB_SIZE}" aria-hidden="true"></canvas>`;
+  const maskThumb =
+    layer.type === 'image' && layer.place === 'popout'
+      ? `<canvas class="pf2e-tokener-creator-layer-thumb is-mask${painting ? ' is-painting' : ''}" data-layer-mask-thumb="${id}" width="${LAYER_THUMB_SIZE}" height="${LAYER_THUMB_SIZE}" aria-hidden="true"></canvas>`
+      : '';
+  const blend =
+    layer.blend && layer.blend !== 'normal'
+      ? localize(`Creator.Layers.Blend.${layer.blend}`, layer.blend)
+      : '';
+  return `<div class="pf2e-tokener-creator-layer${selected ? ' is-selected' : ''}${layer.enabled ? '' : ' is-hidden'}" data-layer-row="${id}" draggable="true">
+      <button type="button" class="pf2e-tokener-creator-icon-button pf2e-tokener-creator-layer-eye" data-creator-action="layer-toggle" data-layer-id="${id}" data-tooltip="${toggle}" aria-label="${toggle}" aria-pressed="${layer.enabled ? 'true' : 'false'}"><i class="fas ${layer.enabled ? 'fa-eye' : 'fa-eye-slash'}"></i></button>
+      <button type="button" class="pf2e-tokener-creator-layer-title" data-creator-action="layer-open" data-layer-id="${id}" aria-pressed="${selected ? 'true' : 'false'}">
+        ${thumb}${maskThumb}
+        <span class="pf2e-tokener-creator-layer-text">
+          <span class="pf2e-tokener-creator-layer-name">${escapeText(name)}</span>
+          ${detail || blend ? `<span class="pf2e-tokener-creator-layer-detail">${escapeText([detail, blend].filter(Boolean).join(' · '))}</span>` : ''}
+        </span>
+      </button>
+    </div>`;
+}
+
+/** The active layer's settings, below the list (Photoshop's Properties panel). */
+function renderLayerProps(layer, shown, count, painting = false) {
+  const id = escapeAttribute(layer.id);
+  const fields = getLayerFields(layer.type);
+  const name = localize(`Creator.Layers.Type.${layer.type}`, layer.type);
+  const iconButton = (action, icon, tooltip, disabled = false) => {
+    const text = escapeAttribute(tooltip);
+    return `<button type="button" class="pf2e-tokener-creator-icon-button" data-creator-action="${action}" data-layer-id="${id}" data-tooltip="${text}" aria-label="${text}"${disabled ? ' disabled' : ''}><i class="fas ${icon}"></i></button>`;
+  };
+  const param = (key) => `data-layer-id="${id}" data-layer-param="${key}"`;
+  const slider = (key, min, max, step, label) =>
+    `<label class="pf2e-tokener-creator-slider"><span>${escapeText(label)}</span><span class="pf2e-tokener-creator-value">${formatLayerValue(key, layer[key])}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${layer[key]}" ${param(key)} /></label>`;
+  const swatch = (key, label) =>
+    `<label class="pf2e-tokener-creator-swatch"><input type="color" value="${layer[key]}" ${param(key)} /><span>${escapeText(label)}</span></label>`;
+  // A short list of choices as pills: one click, every option in view.
+  const pills = (key, values, prefix) =>
+    `<div class="pf2e-tokener-creator-pills" role="radiogroup" aria-label="${escapeAttribute(localize(`Creator.Layers.Field.${key}`, key))}">${values
+      .map(
+        (value) =>
+          `<label><input type="radio" name="layer-${id}-${key}" value="${value}"${layer[key] === value ? ' checked' : ''} ${param(key)} /><span>${escapeText(localize(`${prefix}.${value}`, value))}</span></label>`,
+      )
+      .join('')}</div>`;
+  const imageRow = fields.path
+    ? `<div class="pf2e-tokener-creator-row"><button type="button" class="pf2e-tokener-creator-button" data-creator-action="layer-image-browse" data-layer-id="${id}"><i class="fas fa-image"></i> ${escapeText(localize('Creator.Layers.ChooseImage', 'Choose image'))}</button></div>`
+    : '';
+  const moveHint =
+    fields.offset && layer.path
+      ? `<p class="pf2e-tokener-creator-hint">${escapeText(localize('Creator.Layers.MoveHint', 'Drag the picture on the preview to move it; drag a corner to resize.'))}</p>`
+      : '';
+  const body = [
+    imageRow,
+    moveHint,
+    fields.style ? pills('style', PATTERN_STYLES, 'Creator.Layers.Style') : '',
+    fields.place ? pills('place', getLayerPlaces(layer.type), 'Creator.Layers.Place') : '',
+    layer.place === 'popout' && fields.path ? renderLayerMaskRow(layer, id, painting) : '',
+    fields.color || fields.color2
+      ? `<div class="pf2e-tokener-creator-colors">${fields.color ? swatch('color', localize('Creator.Layers.Field.color', 'Colour')) : ''}${fields.color2 ? swatch('color2', localize('Creator.Layers.Field.color2', 'Second colour')) : ''}</div>`
+      : '',
+    fields.scale
+      ? slider(
+          'scale',
+          LAYER_SCALE_MIN,
+          LAYER_SCALE_MAX,
+          0.05,
+          localize('Creator.Layers.Field.scale', 'Size'),
+        )
+      : '',
+    fields.density
+      ? slider('density', 0, 1, 0.01, localize('Creator.Layers.Field.density', 'Amount'))
+      : '',
+    fields.offset
+      ? slider(
+          'offsetX',
+          -LAYER_OFFSET_MAX,
+          LAYER_OFFSET_MAX,
+          0.01,
+          localize('Creator.Layers.Field.offsetX', 'Left / right'),
+        )
+      : '',
+    fields.offset
+      ? slider(
+          'offsetY',
+          -LAYER_OFFSET_MAX,
+          LAYER_OFFSET_MAX,
+          0.01,
+          localize('Creator.Layers.Field.offsetY', 'Up / down'),
+        )
+      : '',
+  ].join('');
+  return `<div class="pf2e-tokener-creator-layer-props-head">
+      <span class="pf2e-tokener-creator-layer-props-title">${escapeText(name)}</span>
+      ${fields.seed ? iconButton('layer-reseed', 'fa-dice', localize('Creator.Layers.Reseed', 'New seed: a new look')) : ''}
+      ${iconButton('layer-up', 'fa-arrow-up', localize('Creator.Layers.Up', 'Move up'), shown === 0)}
+      ${iconButton('layer-down', 'fa-arrow-down', localize('Creator.Layers.Down', 'Move down'), shown === count - 1)}
+      ${iconButton('layer-remove', 'fa-trash', localize('Creator.Layers.Remove', 'Remove layer'))}
+    </div>
+    <div class="pf2e-tokener-creator-layer-body">${body}</div>`;
+}
+
+const LAYER_THUMB_SIZE = 64;
+
+/**
+ * Draws each row's thumbnail: the layer alone on a small token, at full strength (as Photoshop
+ * shows a layer's content whatever its opacity), and the pop-out mask as white on black.
+ */
+function drawLayerThumbs(app, onlyId = null) {
+  const root = getCreatorRoot(app);
+  if (!root) return;
+  const size = LAYER_THUMB_SIZE;
+  const geometry = { size, center: size / 2, radius: size * 0.42, outerRadius: size / 2 };
+  for (const layer of app.creatorOptions.layers ?? []) {
+    if (onlyId && layer.id !== onlyId) continue;
+    const key = escapeSelectorValue(layer.id);
+    const thumb = root.querySelector(`[data-layer-thumb="${key}"]`);
+    if (thumb?.getContext) {
+      const context = thumb.getContext('2d');
+      context.clearRect(0, 0, size, size);
+      const stage = getLayerStage(layer);
+      try {
+        drawLayerStage(
+          context,
+          [{ ...layer, enabled: true, opacity: 1, blend: 'normal' }],
+          stage,
+          geometry,
+          { createCanvas, getImage: (path) => getLayerImage(app, path) },
+        );
+      } catch (error) {
+        console.warn(`${MODULE_ID} | Could not draw a layer thumbnail`, error);
+      }
+    }
+    const maskThumb = root.querySelector(`[data-layer-mask-thumb="${key}"]`);
+    if (maskThumb?.getContext) {
+      const context = maskThumb.getContext('2d');
+      context.fillStyle = '#000000';
+      context.fillRect(0, 0, size, size);
+      const mask = getLayerMask(app, layer);
+      if (mask) {
+        const fit = size / Math.max(mask.width, mask.height);
+        const width = mask.width * fit;
+        const height = mask.height * fit;
+        context.drawImage(mask, (size - width) / 2, (size - height) / 2, width, height);
+      } else {
+        // No mask painted: the automatic area, the top part.
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, size, size * 0.4);
+      }
+    }
+  }
+}
+
+/**
+ * Moves a layer in the stack to just above or below another, as the list shows it (top first):
+ * dropping above a row puts the layer over it.
+ */
+function moveLayerTo(app, id, targetId, below) {
+  if (!id || id === targetId) return;
+  const layers = [...app.creatorOptions.layers];
+  const from = layers.findIndex((layer) => layer.id === id);
+  if (from < 0) return;
+  const [moved] = layers.splice(from, 1);
+  const target = layers.findIndex((layer) => layer.id === targetId);
+  if (target < 0) return;
+  layers.splice(below ? target : target + 1, 0, moved);
+  setLayers(app, layers, { keepVariants: true });
+}
+
+/** Pop-out image layers: paint which parts break out, or go back to the automatic area. */
+function renderLayerMaskRow(layer, id, painting) {
+  const paint = escapeText(localize('Creator.Layers.MaskPaint', 'Paint what pops out'));
+  const reset = escapeAttribute(localize('Creator.Layers.MaskReset', 'Back to the automatic area'));
+  const hint = escapeText(
+    localize(
+      'Creator.Layers.MaskHint',
+      'Paint over the picture to choose what breaks out of the frame. Right click or Alt erases.',
+    ),
+  );
+  return `<div class="pf2e-tokener-creator-row pf2e-tokener-creator-layer-mask">
+      <button type="button" class="pf2e-tokener-creator-button${painting ? ' is-active' : ''}" data-creator-action="layer-mask-paint" data-layer-id="${id}" aria-pressed="${painting ? 'true' : 'false'}"><i class="fas fa-paintbrush"></i> ${paint}</button>
+      ${layer.mask ? `<button type="button" class="pf2e-tokener-creator-icon-button" data-creator-action="layer-mask-reset" data-layer-id="${id}" data-tooltip="${reset}" aria-label="${reset}"><i class="fas fa-rotate-left"></i></button>` : ''}
+    </div>${painting ? `<p class="pf2e-tokener-creator-hint">${hint}</p>` : ''}`;
+}
+
+function renderLayerVariants(app) {
+  const box = getCreatorRoot(app)?.querySelector('[data-layer-variants]');
+  if (!box) return;
+  const variants = app._layerVariants ?? [];
+  box.toggleAttribute('hidden', !variants.length);
+  if (!variants.length || !app.cutout) {
+    box.replaceChildren();
+    return;
+  }
+  const document = box.ownerDocument;
+  const scale = Math.min(2, globalThis.devicePixelRatio || 1);
+  const size = Math.round(LAYER_VARIANT_SIZE * scale);
+  const label = localize('Creator.Layers.UseVariant', 'Use this variant');
+  box.replaceChildren(
+    ...variants.map((layers, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pf2e-tokener-creator-variant';
+      button.dataset.creatorAction = 'layer-variant';
+      button.dataset.index = String(index);
+      button.dataset.tooltip = label;
+      button.setAttribute('aria-label', label);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      try {
+        drawCreatedToken(canvas.getContext('2d'), app, size, { preview: true, layers });
+      } catch (error) {
+        console.warn(`${MODULE_ID} | Could not draw a layer variant`, error);
+      }
+      button.append(canvas);
+      return button;
+    }),
+  );
+}
+
+function renderLayerPresets(app) {
+  const root = getCreatorRoot(app);
+  const select = root?.querySelector('[data-layer-presets]');
+  if (!select) return;
+  const presets = (app._layerPresets ??= readLayerPresets());
+  const index = presets[app._layerPresetIndex] ? app._layerPresetIndex : -1;
+  const placeholder = localize('Creator.Layers.PresetsPlaceholder', 'None');
+  select.innerHTML = [
+    `<option value=""${index < 0 ? ' selected' : ''}>${escapeText(placeholder)}${presets.length ? ` (${presets.length})` : ''}</option>`,
+    ...presets.map(
+      (preset, position) =>
+        `<option value="${position}"${position === index ? ' selected' : ''}>${escapeText(preset.name)}</option>`,
+    ),
+  ].join('');
+  root.querySelector('[data-layer-preset-delete]')?.toggleAttribute('hidden', index < 0);
+}
+
+function escapeText(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeAttribute(value) {
+  return escapeText(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function renderRecentRings(app) {
   const list = getCreatorRoot(app)?.querySelector('[data-recent-rings]');
   if (!list) return;
@@ -2114,6 +2967,365 @@ async function ensureFrameAssets(app) {
     const entry = (held[key] = { path, asset: null });
     entry.asset = await loadFrameAsset(path);
   }
+  // Pictures on image layers, too.
+  const images = (app._layerImages ??= new Map());
+  for (const layer of app.creatorOptions.layers ?? []) {
+    if (layer.type !== 'image' || !layer.path || images.get(layer.path)) continue;
+    images.set(layer.path, (await loadFrameAsset(layer.path))?.image ?? null);
+  }
+  // And their painted pop-out masks.
+  const masks = (app._layerMasks ??= new Map());
+  for (const layer of app.creatorOptions.layers ?? []) {
+    if (layer.type !== 'image' || !layer.mask || masks.get(layer.id)?.src === layer.mask) continue;
+    masks.set(layer.id, { src: layer.mask, canvas: await loadLayerMask(layer.mask) });
+  }
+}
+
+/**
+ * The picture for an image layer, or null while it loads (the preview is redrawn when it
+ * arrives). A picture that fails to load is reported once and not asked for again.
+ */
+function getLayerImage(app, path) {
+  if (!path) return null;
+  const images = (app._layerImages ??= new Map());
+  if (images.has(path)) return images.get(path);
+  images.set(path, null);
+  void loadFrameAsset(path).then((asset) => {
+    if (asset?.image) {
+      images.set(path, asset.image);
+      renderCreatorPreview(app);
+      renderLayerVariants(app);
+    } else {
+      setCreatorStatus(
+        app,
+        localize('Creator.FrameImageFailed', 'Could not load {path}.').replace('{path}', path),
+        true,
+      );
+    }
+  });
+  return null;
+}
+
+/** Long side, in px, of a painted pop-out mask; it covers the layer's picture. */
+const LAYER_MASK_SIZE = 512;
+
+/**
+ * The image layer whose pop-out the brush is painting, or null. Painting stops by itself when that
+ * layer is removed, hidden or no longer set to pop out, or another tab is edited.
+ */
+function getMaskLayer(app) {
+  const id = app._maskLayerId;
+  if (!id) return null;
+  const layer = app.creatorOptions.layers?.find((entry) => entry.id === id);
+  if (
+    layer?.enabled &&
+    layer.type === 'image' &&
+    layer.place === 'popout' &&
+    app.editTarget === 'token'
+  )
+    return layer;
+  app._maskLayerId = null;
+  return null;
+}
+
+function setMaskLayer(app, id) {
+  app._maskLayerId = id || null;
+  if (getMaskLayer(app)) stopAnimationPlayback(app);
+  if (app._pointer) app._pointer.mode = app._maskLayerId ? 'paint' : null;
+  syncBrushCursor(app);
+  renderLayerList(app);
+  renderCreatorPreview(app);
+}
+
+/** Left paints what pops out; right click, Alt or Shift erases. */
+function getLayerMaskStrokeMode(event) {
+  return event.button === 2 || event.altKey || event.shiftKey ? 'erase' : 'paint';
+}
+
+/** Where a pop-out picture was last drawn in the preview, as fractions of the token's size. */
+function recordLayerRect(app, layer, rect, { cutoff, size, radius }) {
+  if (!size) return;
+  const rects = (app._layerRects ??= new Map());
+  const held = rects.get(layer.id);
+  rects.set(layer.id, {
+    x: rect.x / size,
+    y: rect.y / size,
+    width: rect.width / size,
+    height: rect.height / size,
+    // Offsets are fractions of the opening's radius.
+    radius: (radius ?? 0) / size,
+    cutoff: cutoff === undefined ? (held?.cutoff ?? 0) : cutoff / size,
+  });
+}
+
+/**
+ * The painted pop-out mask of an image layer, or null when it has none or it is still loading (the
+ * preview is redrawn when it arrives).
+ */
+function getLayerMask(app, layer) {
+  const masks = (app._layerMasks ??= new Map());
+  const src = layer.mask || '';
+  const held = masks.get(layer.id);
+  if (held && held.src === src) return held.canvas;
+  if (!src) return null;
+  const entry = { src, canvas: null };
+  masks.set(layer.id, entry);
+  void loadLayerMask(src).then((canvas) => {
+    if (masks.get(layer.id) !== entry) return;
+    entry.canvas = canvas;
+    renderCreatorPreview(app);
+    renderLayerVariants(app);
+  });
+  return null;
+}
+
+async function loadLayerMask(src) {
+  try {
+    const image = await loadImageElement(src, false);
+    const canvas = createCanvas(
+      image.naturalWidth || image.width,
+      image.naturalHeight || image.height,
+    );
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    return canvas;
+  } catch (error) {
+    console.warn(`${MODULE_ID} | Could not read a layer's pop-out mask`, error);
+    return null;
+  }
+}
+
+/**
+ * The mask the brush paints on. A layer without one starts from the automatic area (everything
+ * above the cutoff line), so the first strokes refine what already pops out.
+ */
+function ensureLayerMask(app, layer, place) {
+  const existing = getLayerMask(app, layer);
+  if (existing || layer.mask) return existing;
+  const aspect = place.width / place.height;
+  const width = Math.max(1, Math.round(aspect >= 1 ? LAYER_MASK_SIZE : LAYER_MASK_SIZE * aspect));
+  const height = Math.max(1, Math.round(aspect >= 1 ? LAYER_MASK_SIZE / aspect : LAYER_MASK_SIZE));
+  const canvas = createCanvas(width, height);
+  const line = ((place.cutoff - place.y) / place.height) * height;
+  if (line > 0) {
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, Math.min(height, line));
+  }
+  app._layerMasks.set(layer.id, { src: '', canvas });
+  return canvas;
+}
+
+function paintLayerMask(app, from, to, mode) {
+  const layer = getMaskLayer(app);
+  const place = layer ? app._layerRects?.get(layer.id) : null;
+  if (!place?.width || !place.height) return;
+  const mask = ensureLayerMask(app, layer, place);
+  if (!mask) return;
+  const toMask = (point) => ({
+    x: ((point.x / PREVIEW_SIZE - place.x) / place.width) * mask.width,
+    y: ((point.y / PREVIEW_SIZE - place.y) / place.height) * mask.height,
+  });
+  const start = toMask(from);
+  const end = toMask(to);
+  const context = mask.getContext('2d');
+  context.save();
+  context.globalCompositeOperation = mode === 'erase' ? 'destination-out' : 'source-over';
+  context.strokeStyle = '#ffffff';
+  context.fillStyle = '#ffffff';
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.lineWidth = (app.brushSize / PREVIEW_SIZE / place.width) * mask.width;
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+  context.beginPath();
+  context.arc(end.x, end.y, context.lineWidth / 2, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+  app._layerMaskDirty = true;
+  renderCreatorPreview(app);
+}
+
+/** Reach, in preview px, of the corner handles on the active picture's move box. */
+const LAYER_HANDLE_SIZE = 9;
+
+/**
+ * The image layer the preview's move box acts on: the active layer in the Layers panel, while the
+ * Move tool is in hand and nothing else (painting, moving the background) has the preview.
+ */
+function getMoveLayer(app) {
+  if (app.editTarget !== 'token' || getCreatorPanel(app) !== 'layers') return null;
+  if (getMaskLayer(app) || isMovingFill(app)) return null;
+  if (app.maskTool && app.maskTool !== 'move') return null;
+  const layer = getSelectedLayer(app);
+  if (!layer?.enabled || layer.type !== 'image' || !layer.path) return null;
+  const place = app._layerRects?.get(layer.id);
+  if (!place?.width || !place.height) return null;
+  return {
+    layer,
+    place,
+    box: {
+      x: place.x * PREVIEW_SIZE,
+      y: place.y * PREVIEW_SIZE,
+      width: place.width * PREVIEW_SIZE,
+      height: place.height * PREVIEW_SIZE,
+    },
+  };
+}
+
+/** What a press at `point` grabs on the move box: a corner to resize, or the inside to move. */
+function hitLayerBox(app, point) {
+  const target = getMoveLayer(app);
+  if (!target) return null;
+  const { x, y, width, height } = target.box;
+  const corners = [
+    { x, y, cursor: 'nwse' },
+    { x: x + width, y, cursor: 'nesw' },
+    { x, y: y + height, cursor: 'nesw' },
+    { x: x + width, y: y + height, cursor: 'nwse' },
+  ];
+  const corner = corners.find(
+    (entry) =>
+      Math.abs(point.x - entry.x) <= LAYER_HANDLE_SIZE &&
+      Math.abs(point.y - entry.y) <= LAYER_HANDLE_SIZE,
+  );
+  if (corner) return { ...target, mode: 'scale', cursor: corner.cursor };
+  if (point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height)
+    return { ...target, mode: 'move', cursor: 'move' };
+  return null;
+}
+
+function startLayerDrag(hit, point) {
+  const { layer, place, box } = hit;
+  return {
+    layerMove: hit.mode,
+    id: layer.id,
+    start: point,
+    offsetX: layer.offsetX,
+    offsetY: layer.offsetY,
+    scale: layer.scale,
+    center: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    radius: Math.max(1, place.radius * PREVIEW_SIZE),
+  };
+}
+
+/** Moving shifts the picture by fractions of the opening; a corner scales it about its middle. */
+function dragLayer(app, drag, point) {
+  if (drag.layerMove === 'move') {
+    setLayerValues(app, drag.id, {
+      offsetX: drag.offsetX + (point.x - drag.start.x) / drag.radius,
+      offsetY: drag.offsetY + (point.y - drag.start.y) / drag.radius,
+    });
+    return;
+  }
+  const from = Math.hypot(drag.start.x - drag.center.x, drag.start.y - drag.center.y);
+  if (from < 1) return;
+  const to = Math.hypot(point.x - drag.center.x, point.y - drag.center.y);
+  setLayerValues(app, drag.id, {
+    scale: clamp((drag.scale * to) / from, LAYER_SCALE_MIN, LAYER_SCALE_MAX),
+  });
+}
+
+function syncLayerCursor(app, canvas, point) {
+  const hit = hitLayerBox(app, point);
+  const cursor = hit ? (hit.mode === 'move' ? 'move' : `${hit.cursor}-resize`) : '';
+  if (canvas.style && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+}
+
+/** The active picture's box and corner handles, while it can be moved on the preview. */
+function drawLayerSelection(context, app, size) {
+  const target = getMoveLayer(app);
+  if (!target) return;
+  const ratio = size / PREVIEW_SIZE;
+  const x = target.box.x * ratio;
+  const y = target.box.y * ratio;
+  const width = target.box.width * ratio;
+  const height = target.box.height * ratio;
+  context.save();
+  context.lineWidth = 1.5;
+  context.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+  context.strokeRect(x, y, width, height);
+  context.setLineDash([5, 4]);
+  context.strokeStyle = '#5b9cf5';
+  context.strokeRect(x, y, width, height);
+  context.setLineDash([]);
+  const handle = 8 * ratio;
+  for (const [cx, cy] of [
+    [x, y],
+    [x + width, y],
+    [x, y + height],
+    [x + width, y + height],
+  ]) {
+    context.fillStyle = '#ffffff';
+    context.fillRect(cx - handle / 2, cy - handle / 2, handle, handle);
+    context.strokeStyle = '#5b9cf5';
+    context.strokeRect(cx - handle / 2, cy - handle / 2, handle, handle);
+  }
+  context.restore();
+}
+
+/** Keeps the painted mask on the layer, so it is saved with the token and its presets. */
+function commitLayerMask(app) {
+  if (!app._layerMaskDirty) return;
+  app._layerMaskDirty = false;
+  const layer = getMaskLayer(app);
+  const held = layer ? app._layerMasks?.get(layer.id) : null;
+  if (!held?.canvas) return;
+  const src = held.canvas.toDataURL('image/png');
+  if (src.length > LAYER_MASK_MAX_LENGTH) {
+    setCreatorStatus(
+      app,
+      localize(
+        'Creator.Layers.MaskTooBig',
+        'This mask is too detailed to keep. Try fewer strokes.',
+      ),
+      true,
+    );
+    return;
+  }
+  held.src = src;
+  const hadMask = Boolean(layer.mask);
+  app.creatorOptions = normalizeTokenCreatorOptions({
+    ...app.creatorOptions,
+    layers: app.creatorOptions.layers.map((entry) =>
+      entry.id === layer.id ? { ...entry, mask: src } : entry,
+    ),
+  });
+  saveCreatorDefaults(app.creatorOptions);
+  // The row gains its Reset button.
+  if (!hadMask) renderLayerList(app);
+}
+
+function resetLayerMask(app, id) {
+  app._layerMasks?.delete(id);
+  setLayers(
+    app,
+    app.creatorOptions.layers.map((entry) => (entry.id === id ? { ...entry, mask: '' } : entry)),
+    { keepVariants: true },
+  );
+}
+
+/**
+ * While a layer's pop-out is painted, the whole picture is ghosted behind the token so every part
+ * that could break out is visible.
+ */
+function drawLayerMaskOverlay(context, app, size) {
+  const layer = getMaskLayer(app);
+  const place = layer ? app._layerRects?.get(layer.id) : null;
+  const picture = layer ? getLayerImage(app, layer.path) : null;
+  if (!place || !picture) return;
+  context.save();
+  context.globalCompositeOperation = 'destination-over';
+  context.globalAlpha = MASK_GHOST_ALPHA;
+  context.drawImage(
+    picture,
+    place.x * size,
+    place.y * size,
+    place.width * size,
+    place.height * size,
+  );
+  context.restore();
 }
 
 function loadFrameAsset(path) {
@@ -2729,6 +3941,8 @@ function renderCreatorPreview(app) {
   }
   if (isCleanupTool(app.maskTool)) drawCleanupGhost(tokenContext, app, size);
   if (tokenMode && shouldShowMaskOverlay(app)) drawMaskOverlay(tokenContext, app, size);
+  if (tokenMode) drawLayerMaskOverlay(tokenContext, app, size);
+  if (tokenMode) drawLayerSelection(tokenContext, app, size);
   if (isAnimatedTarget(app)) drawEffectRegionOverlay(tokenContext, app, size);
 
   const viewport = getViewport(app, size);
@@ -2889,6 +4103,7 @@ function setEditTarget(app, target) {
     setMaskTool(app, null);
   if (app.editTarget !== 'topdown' && app.maskTool === 'repaint') setMaskTool(app, null);
   getCreatorSection(app)?.setAttribute('data-edit-target', app.editTarget);
+  setCreatorPanel(app);
   syncZoomInput(app);
   renderCreatorPreview(app);
 }
@@ -2989,21 +4204,36 @@ function getTokenPoint(app, canvas, event) {
   return viewportPointToToken(getViewport(app, canvas.width), getCanvasPoint(canvas, event));
 }
 
-function drawCreatedToken(context, app, size, { preview = false, bent = null, fade = false } = {}) {
+function drawCreatedToken(
+  context,
+  app,
+  size,
+  { preview = false, bent = null, fade = false, layers = null } = {},
+) {
   const options = app.creatorOptions;
   // The editing preview fades the creature while the background behind it is being placed.
   const artAlpha = fade && isAdjustingFill(app) ? FILL_ADJUST_ART_ALPHA : 1;
+  // Procedural layers: the token's own, or a variant being shown as a thumbnail.
+  const tokenLayers = layers ?? options.layers ?? [];
+  // Animation frames redraw their bent canvases in place, so their creature layers are not kept.
+  const layerOptions = { createCanvas, cache: !bent };
   // A bent art canvas is already laid out in token space, so it draws at an identity layout.
-  const art = bent ? bent.art : app.cutout;
-  const popOutImage = bent ? bent.popOut : getPopOutImage(app);
+  const art = applyCreatureLayers(bent ? bent.art : app.cutout, tokenLayers, layerOptions);
+  const rawPopOut = bent ? bent.popOut : getPopOutImage(app);
+  const popOutImage = rawPopOut ? applyCreatureLayers(rawPopOut, tokenLayers, layerOptions) : null;
   const insideImage = bent ? (bent.background ?? null) : getInsideImage(app);
   const view = bent
     ? { zoom: 1, offsetX: 0, offsetY: 0 }
     : { zoom: app.view.zoom, offsetX: app.view.offsetX * size, offsetY: app.view.offsetY * size };
   const ringScale = getActiveRingScale(app);
   const ratio = (size / BORDER_REFERENCE_SIZE) * ringScale;
+  // The preview notes where each pop-out picture lands, so the brush can paint onto it.
+  const recordRects =
+    preview && !layers
+      ? (layer, rect, stage, placed) => recordLayerRect(app, layer, rect, placed ?? {})
+      : null;
   if (options.frameStyle === 'ring') {
-    const layers = preview ? getRingPreviewLayers(app, size) : null;
+    const ringLayers = preview ? getRingPreviewLayers(app, size) : null;
     drawRingSubject(context, art, {
       size,
       zoom: view.zoom,
@@ -3018,9 +4248,14 @@ function drawCreatedToken(context, app, size, { preview = false, bent = null, fa
       fillImage: getFillImageAsset(app)?.image ?? null,
       fillView: getFillView(options),
       artAlpha,
-      layers: layers ?? [],
+      tokenLayers,
+      createCanvas,
+      getLayerImage: (path) => getLayerImage(app, path),
+      getLayerMask: (layer) => getLayerMask(app, layer),
+      onLayerImage: recordRects,
+      layers: ringLayers ?? [],
       guide:
-        preview && !layers
+        preview && !ringLayers
           ? {
               ringColor: options.ringColors ? options.ringColor : '#ffffff',
               backgroundColor: options.ringColors ? options.ringBackgroundColor : '',
@@ -3051,6 +4286,11 @@ function drawCreatedToken(context, app, size, { preview = false, bent = null, fa
     popOutShadow: options.popOutShadow,
     ringScale,
     insideImage,
+    tokenLayers,
+    createCanvas,
+    getLayerImage: (path) => getLayerImage(app, path),
+    getLayerMask: (layer) => getLayerMask(app, layer),
+    onLayerImage: recordRects,
   });
 }
 
@@ -3065,6 +4305,7 @@ function getInsideImage(app) {
 
 /** Pointer mode for the brush cursor; the pin tool never paints. */
 function getPointerMode(app, event) {
+  if (getMaskLayer(app)) return getLayerMaskStrokeMode(event);
   if (app.maskTool === 'pin') return null;
   if (app.maskTool === 'region' && !canPaintRegion(app)) return null;
   return getStrokeMode({ tool: app.maskTool, shiftKey: event.shiftKey, altKey: event.altKey });
@@ -4618,6 +5859,10 @@ function setMaskTool(app, tool) {
   // The mask overlay and brushes map to the still art, so editing tools pause the preview loop.
   if (!canPlayWithTool(tool)) stopAnimationPlayback(app);
   app.maskTool = tool;
+  if (app._maskLayerId) {
+    app._maskLayerId = null;
+    renderLayerList(app);
+  }
   // Any tool, the art's own Move included, takes the preview's drags back from the background.
   app.fillMove = false;
   if (tool && !['pin', 'region', 'repaint'].includes(tool) && !isCleanupTool(tool))
@@ -5082,6 +6327,7 @@ function formatDownloadStatus(key, percent) {
 }
 
 function canShowBrush(app) {
+  if (getMaskLayer(app)) return true;
   if (app.maskTool === 'repaint') return app.editTarget === 'topdown' && Boolean(app.cutout);
   if (app.maskTool === 'region') return !app.regionLasso && canPaintRegion(app);
   return isCleanupTool(app.maskTool) ? Boolean(app.cutout) : canMask(app);
@@ -7518,6 +8764,8 @@ function syncFrameControls(app) {
     root?.querySelector(`[data-frame-asset-clear="${key}"]`)?.toggleAttribute('hidden', !path);
   }
   renderRecentRings(app);
+  syncLayerControls(app);
+  syncMoreOptions(app);
   root
     ?.querySelectorAll('[data-fill-view]')
     .forEach((element) => element.toggleAttribute('hidden', !app.creatorOptions.fillImage));

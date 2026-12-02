@@ -3335,3 +3335,1164 @@
   border-color: #d6b56d;
   box-shadow: 0 0 0 1px #d6b56d;
 }
+
+/* Side panels: an icon rail picks the one panel shown beside the preview. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-side {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(14, 16, 19, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 5px;
+  overflow-y: auto;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  margin: 0;
+  padding: 7px 0 5px;
+  color: var(--color-text-light-6, #cfc6b8);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button i {
+  font-size: 16px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button span {
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button.is-active {
+  color: #fff;
+  background: rgba(143, 185, 214, 0.18);
+  border-color: rgba(143, 185, 214, 0.6);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator:not([data-panel='topdown'])
+  [data-panel-card='topdown'],
+.pf2e-tokener-creator-app .pf2e-tokener-creator:not([data-panel='image']) [data-panel-card='image'],
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator:not([data-panel='cutout'])
+  [data-panel-card='cutout'],
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator:not([data-panel='portrait'])
+  [data-panel-card='portrait'],
+.pf2e-tokener-creator-app .pf2e-tokener-creator:not([data-panel='frame']) [data-panel-card='frame'],
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator:not([data-panel='layers'])
+  [data-panel-card='layers'],
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator:not([data-panel='animate'])
+  [data-panel-card='animate'] {
+  display: none;
+}
+
+/* A card title with its buttons on the same line. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-card-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-card-head h4 {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+/* Rarely needed settings, folded away. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-more {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 6px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-more > summary {
+  color: var(--color-text-light-6, #cfc6b8);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-more-body {
+  display: grid;
+  gap: 7px;
+  margin-top: 7px;
+}
+
+/* Output size sits beside the save buttons. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-output {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-light-6, #cfc6b8);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-output select {
+  width: auto;
+  height: 28px;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-edit-target='portrait']
+  .pf2e-tokener-creator-output {
+  display: none;
+}
+
+/* Procedural layers: one line per layer; the open one shows its settings. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--color-border-dark-4, #444);
+  border-radius: 5px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 7px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(143, 185, 214, 0.5);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu i {
+  width: 14px;
+  text-align: center;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-list:empty {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--color-border-dark-4, #444);
+  border-radius: 5px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-open {
+  border-color: rgba(143, 185, 214, 0.6);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title > i {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-detail {
+  overflow: hidden;
+  color: var(--color-text-light-6, #cfc6b8);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-body {
+  display: grid;
+  gap: 6px;
+  padding: 2px 8px 6px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-tools span {
+  flex: 1 1 auto;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-hidden .pf2e-tokener-creator-layer-title,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-hidden .pf2e-tokener-creator-layer-body {
+  opacity: 0.45;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-row,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-row select,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-name input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-name[hidden],
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-row [hidden] {
+  display: none;
+}
+
+/* Variant thumbnails, under the preview. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variants {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variants[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant {
+  margin: 0;
+  padding: 2px;
+  aspect-ratio: 1;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--color-border-dark-4, #444);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant:focus-visible {
+  border-color: #8fb9d6;
+}
+
+/* Foundry gives every button a fixed height; these grow with their content. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant {
+  height: auto;
+  min-height: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button {
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 46px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button {
+  justify-content: flex-start;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-card-head .pf2e-tokener-creator-button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-output select {
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-dot.is-image {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Clean look: flat columns split by thin lines, quiet headings, pill choices, thin sliders.
+ * Neutral greys with one blue accent. Later rules here win over the boxed styles above.
+ * ------------------------------------------------------------------------------------------- */
+.pf2e-tokener-creator-app .pf2e-tokener-creator {
+  --tokener-line: rgba(255, 255, 255, 0.08);
+  --tokener-line-strong: rgba(255, 255, 255, 0.14);
+  --tokener-text: #e6e7ea;
+  --tokener-muted: #9ea2a9;
+  --tokener-fill: rgba(255, 255, 255, 0.06);
+  --tokener-fill-hover: rgba(255, 255, 255, 0.1);
+  --tokener-accent: #5b9cf5;
+  --tokener-accent-soft: rgba(91, 156, 245, 0.18);
+  color: var(--tokener-text);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layout {
+  grid-template-columns: 511px minmax(0, 1fr);
+  gap: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-stage {
+  overflow-x: hidden;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-stage {
+  gap: 12px;
+  padding-right: 14px;
+  border-right: 1px solid var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-side {
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-controls {
+  gap: 14px;
+  padding: 0 6px 0 16px;
+}
+
+/* Cards lose their boxes. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-card {
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-stage
+  > .pf2e-tokener-creator-card
+  + .pf2e-tokener-creator-card {
+  padding-top: 12px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-card h4 {
+  color: var(--tokener-text);
+  /* Foundry's heading font is a condensed small-caps face; the panel reads better in the body font. */
+  font-family: var(--font-body, var(--font-sans, 'Signika', sans-serif));
+  font-variant: normal;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-label,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-slider,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-swatch,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-hint,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-more > summary,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-shortcuts-panel summary,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-output,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-status {
+  color: var(--tokener-muted);
+  font-weight: 400;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-label,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-slider {
+  font-size: 12px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-canvas-wrap {
+  background: none;
+  border: 0;
+}
+
+/* The preview: a plain canvas with soft rounded corners. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preview {
+  border-radius: 8px;
+}
+
+/* Rail: icons only; the open panel is a filled square. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail {
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--tokener-line);
+  border-radius: 0;
+  overflow-x: hidden;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button {
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--tokener-muted);
+  border: 0;
+  border-radius: 8px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button span {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button i {
+  font-size: 15px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button:focus-visible {
+  color: var(--tokener-text);
+  background: var(--tokener-fill-hover);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button.is-active {
+  color: #fff;
+  background: var(--tokener-accent);
+  border: 0;
+}
+
+/* Choices: separate text pills, the picked one filled. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-segmented,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-segmented label,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills label {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-segmented span,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills span {
+  display: block;
+  height: 26px;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--tokener-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-segmented label:hover span,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills label:hover span {
+  color: var(--tokener-text);
+  background: var(--tokener-fill);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-segmented input:checked + span,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills input:checked + span {
+  color: #fff;
+  font-weight: 500;
+  background: var(--tokener-accent-soft);
+  border-color: var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-segmented input:focus-visible + span,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-pills input:focus-visible + span {
+  box-shadow: 0 0 0 2px var(--tokener-accent-soft);
+}
+
+/* Edit target tabs: borderless, the current one a filled pill. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-target span {
+  height: 30px;
+  padding: 0 14px;
+  border-color: transparent;
+  font-size: 13px;
+  line-height: 28px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-target input:checked + span {
+  background: var(--tokener-fill-hover);
+  border-color: transparent;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-target i {
+  margin-right: 6px;
+  opacity: 0.8;
+}
+
+/* Sliders: a thin track and a round thumb. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='range'] {
+  height: 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  background: var(--tokener-line-strong);
+  border: 0;
+  border-radius: 999px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='range']::-webkit-slider-thumb {
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  background: var(--tokener-text);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='range']:hover::-webkit-slider-thumb,
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator
+  input[type='range']:focus-visible::-webkit-slider-thumb {
+  background: var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='range']::-moz-range-track {
+  height: 3px;
+  background: var(--tokener-line-strong);
+  border-radius: 999px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='range']::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  background: var(--tokener-text);
+  border: 0;
+  border-radius: 50%;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-value {
+  min-width: 0;
+  padding: 0;
+  color: var(--tokener-text);
+  background: none;
+  font-size: 12px;
+}
+
+/* Buttons: flat, a hairline border; the main one blue. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button {
+  height: 30px;
+  padding: 0 12px;
+  color: var(--tokener-text);
+  background: var(--tokener-fill);
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button:focus-visible,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button.is-secondary:hover {
+  background: var(--tokener-fill-hover);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button.is-secondary {
+  background: none;
+  border-color: var(--tokener-line-strong);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button.is-primary,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button.is-active {
+  color: #fff;
+  font-weight: 500;
+  background: var(--tokener-accent);
+  border-color: var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-button.is-primary:hover {
+  background: #6eaaf8;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-icon-button {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  color: var(--tokener-muted);
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-icon-button:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-icon-button:focus-visible {
+  color: var(--tokener-text);
+  background: var(--tokener-fill-hover);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-icon-button.is-active {
+  color: #fff;
+  background: var(--tokener-accent);
+  border-color: var(--tokener-accent);
+}
+
+/* The bars floating on the preview keep a dark backing so they stay readable. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-view-bar .pf2e-tokener-creator-icon-button,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-mask-bar .pf2e-tokener-creator-icon-button {
+  width: 26px;
+  height: 26px;
+  color: var(--tokener-text);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-view-bar .pf2e-tokener-creator-view-label {
+  width: auto;
+  padding: 0 6px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 0;
+  color: var(--tokener-accent);
+  background: none;
+  border: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-link:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-link:focus-visible {
+  color: #8dbaf9;
+  background: none;
+  box-shadow: none;
+  text-decoration: underline;
+}
+
+/* Check boxes and colour wells in the accent. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-checkbox {
+  background: none;
+  border-color: var(--tokener-line-strong);
+  border-radius: 4px;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-check
+  input:checked
+  + .pf2e-tokener-creator-checkbox {
+  background: var(--tokener-accent);
+  border-color: var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-check
+  input:checked
+  + .pf2e-tokener-creator-checkbox::after {
+  border-color: #fff;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-swatch input[type='color'] {
+  width: 22px;
+  height: 22px;
+  border-color: var(--tokener-line-strong);
+  border-radius: 50%;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-swatch input[type='color']::-webkit-color-swatch {
+  border-radius: 50%;
+}
+
+/* Foundry's selects and text boxes, quietened. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator select,
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='text'],
+.pf2e-tokener-creator-app .pf2e-tokener-creator input[type='number'] {
+  height: 30px;
+  color: var(--tokener-text);
+  background: var(--tokener-fill);
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 7px;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+/* Folded settings and the shortcut list read as plain text toggles. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-more {
+  padding-top: 10px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+/* The left column below the preview: zoom and brush side by side, then one row of actions. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-sliders {
+  gap: 10px 18px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-compose .pf2e-tokener-creator-button.is-primary {
+  color: var(--tokener-text);
+  font-weight: 400;
+  background: var(--tokener-fill);
+  border-color: var(--tokener-line-strong);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-compose .pf2e-tokener-creator-button.is-primary i {
+  color: var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-compose
+  .pf2e-tokener-creator-button.is-primary:hover {
+  background: var(--tokener-fill-hover);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-shortcuts-panel summary {
+  font-size: 12px;
+}
+
+/* Footer: a hairline above, nothing else. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+/* Layers: plain rows split by lines; the open one sits on a faint panel. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-list {
+  gap: 0;
+  border-top: 1px solid var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--tokener-line);
+  border-radius: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-open {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-head {
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title {
+  gap: 9px;
+  padding: 4px 2px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title:focus-visible {
+  background: none;
+  box-shadow: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title:hover .pf2e-tokener-creator-layer-name {
+  color: #fff;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-dot {
+  flex-basis: 12px;
+  width: 12px;
+  height: 12px;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-name {
+  color: var(--tokener-text);
+  font-weight: 500;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-detail {
+  color: var(--tokener-muted);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-body {
+  gap: 10px;
+  padding: 4px 6px 10px 36px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu {
+  gap: 2px;
+  padding: 6px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 8px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button {
+  color: var(--tokener-text);
+  border: 0;
+  border-radius: 6px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button:focus-visible {
+  background: var(--tokener-fill-hover);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu i {
+  color: var(--tokener-muted);
+}
+
+/* Preset: one bordered row, its name on the left and the pick on the right. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-row {
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 8px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-label {
+  flex: 0 0 auto;
+  color: var(--tokener-muted);
+  font-size: 12px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator .pf2e-tokener-creator-preset-row select {
+  height: 30px;
+  padding: 0 4px;
+  text-align: right;
+  text-align-last: right;
+  background-color: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-preset-row select option {
+  color: var(--tokener-text);
+  background: #222428;
+  text-align: left;
+}
+
+/* Variants: big round thumbnails. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variants {
+  gap: 10px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  transition: transform 120ms ease;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant canvas {
+  border-radius: 50%;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variant:focus-visible {
+  background: none;
+  box-shadow: 0 0 0 2px var(--tokener-accent);
+  transform: scale(1.04);
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-stage
+  > .pf2e-tokener-creator-card:has(> .pf2e-tokener-creator-sliders) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-stage
+  > .pf2e-tokener-creator-card:has(> .pf2e-tokener-creator-sliders)
+  > :is(.pf2e-tokener-creator-sliders, .pf2e-tokener-creator-shortcuts-panel) {
+  flex: 1 0 100%;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-stage
+  > .pf2e-tokener-creator-card:has(> .pf2e-tokener-creator-sliders)
+  > .pf2e-tokener-creator-compose {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-stage
+  > .pf2e-tokener-creator-card:has(> .pf2e-tokener-creator-sliders)
+  > .pf2e-tokener-creator-row {
+  flex: 0 0 auto;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-mask {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+/* Open dropdown lists: dark, so the light option text stays readable. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator select {
+  color-scheme: dark;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator select option,
+.pf2e-tokener-creator-app .pf2e-tokener-creator select optgroup {
+  color: #e6e7ea;
+  background-color: #222428;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator select option:checked {
+  color: #fff;
+  background-color: #2f5f9e;
+}
+
+/* Photoshop-style layers: blend and opacity for the active layer above the list, a thumbnail
+ * per row, and the active layer's settings below. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-toolbar[hidden],
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-props[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-toolbar select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-opacity {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--tokener-muted);
+  font-size: 12px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator .pf2e-tokener-creator-layer-opacity input {
+  width: 52px;
+  padding: 0 6px;
+  text-align: right;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-list {
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px 3px 2px;
+  cursor: grab;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer:last-child {
+  border-bottom: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer:hover {
+  background: var(--tokener-fill);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-selected {
+  background: var(--tokener-accent-soft);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-dragging {
+  opacity: 0.4;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-drop-above {
+  box-shadow: inset 0 2px 0 var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-drop-below {
+  box-shadow: inset 0 -2px 0 var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-hidden .pf2e-tokener-creator-layer-title {
+  opacity: 0.45;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-eye {
+  flex: 0 0 auto;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-title {
+  gap: 6px;
+  padding: 2px;
+  cursor: inherit;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-thumb {
+  box-sizing: border-box;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  background-color: #1b1e22;
+  background-image:
+    linear-gradient(45deg, #2a2e33 25%, transparent 25%),
+    linear-gradient(-45deg, #2a2e33 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2a2e33 75%),
+    linear-gradient(-45deg, transparent 75%, #2a2e33 75%);
+  background-size: 8px 8px;
+  background-position:
+    0 0,
+    0 4px,
+    4px -4px,
+    -4px 0;
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 4px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-thumb.is-icon {
+  display: grid;
+  place-items: center;
+  color: var(--tokener-muted);
+  background: var(--tokener-fill);
+  font-size: 13px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-thumb.is-mask {
+  background: #000;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-thumb.is-painting {
+  border-color: var(--tokener-accent);
+  box-shadow: 0 0 0 1px var(--tokener-accent);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-props {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-props-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-props-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tokener-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-props .pf2e-tokener-creator-layer-body {
+  padding: 0;
+}
