@@ -15,7 +15,11 @@ export function loadComposeRankingModel() {
     const response = await fetch(path);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const model = await response.json();
-    if (model.kind !== 'rim-occlusion-forest-v1' || model.feature_length !== 9 || !model.trees?.length)
+    if (
+      model.kind !== 'rim-occlusion-forest-v1' ||
+      model.feature_length !== 9 ||
+      !model.trees?.length
+    )
       throw new Error('Unsupported composition model');
     return model;
   })().catch((error) => {

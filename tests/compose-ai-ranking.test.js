@@ -1,7 +1,4 @@
-import {
-  candidateRimFeatures,
-  rerankComposeCandidates,
-} from '../scripts/compose-ai-ranking.js';
+import { candidateRimFeatures, rerankComposeCandidates } from '../scripts/compose-ai-ranking.js';
 
 function candidate(selected = false, score = 1) {
   const gridSize = 96;
@@ -27,9 +24,7 @@ function candidate(selected = false, score = 1) {
 const model = {
   kind: 'rim-occlusion-forest-v1',
   feature_length: 9,
-  trees: [
-    { left: [-1], right: [-1], feature: [-2], threshold: [-2], probs: [[0, 1]] },
-  ],
+  trees: [{ left: [-1], right: [-1], feature: [-2], threshold: [-2], probs: [[0, 1]] }],
 };
 
 describe('experimental learned composition ranking', () => {
@@ -43,7 +38,12 @@ describe('experimental learned composition ranking', () => {
   test('prefers an agreeing pop-out mask but limits its influence', () => {
     const plain = candidate(false);
     const popped = candidate(true);
-    const ranked = rerankComposeCandidates([plain, popped], { width: 128, height: 128 }, 0.8, model);
+    const ranked = rerankComposeCandidates(
+      [plain, popped],
+      { width: 128, height: 128 },
+      0.8,
+      model,
+    );
     expect(ranked[0].popOutMask).toBe(popped.popOutMask);
     expect(ranked.every((item) => Math.abs(item.learnedBonus) <= 0.020000001)).toBe(true);
     expect(plain.score).toBe(1);
@@ -52,6 +52,8 @@ describe('experimental learned composition ranking', () => {
 
   test('leaves ranking unchanged without a compatible model', () => {
     const originals = [candidate(false), candidate(true)];
-    expect(rerankComposeCandidates(originals, { width: 128, height: 128 }, 0.8, null)).toBe(originals);
+    expect(rerankComposeCandidates(originals, { width: 128, height: 128 }, 0.8, null)).toBe(
+      originals,
+    );
   });
 });

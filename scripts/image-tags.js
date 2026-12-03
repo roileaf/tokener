@@ -75,7 +75,8 @@ export async function importImageTagOverrides(json, settings = globalThis.game?.
 
   if (!isObject(parsed)) throw new Error('Invalid image tag JSON.');
   const singleImageTagOverrideMap = getSingleImageTagOverrideMap(parsed);
-  if (!singleImageTagOverrideMap && isObject(parsed.tags)) throw new Error('Invalid image tag JSON.');
+  if (!singleImageTagOverrideMap && isObject(parsed.tags))
+    throw new Error('Invalid image tag JSON.');
 
   const normalized = normalizeImageTagOverrides(singleImageTagOverrideMap ?? parsed);
   await settings?.set?.(MODULE_ID, IMAGE_TAGS_SETTING_KEY, normalized);
@@ -97,7 +98,9 @@ export function parseImageTagOverrideImport(json, imagePath = '') {
   if (path) {
     if (Object.hasOwn(parsed, path)) return normalizeImageTags(parsed[path]);
 
-    const matchingEntry = Object.entries(parsed).find(([entryPath]) => normalizePath(entryPath) === path);
+    const matchingEntry = Object.entries(parsed).find(
+      ([entryPath]) => normalizePath(entryPath) === path,
+    );
     if (matchingEntry) return normalizeImageTags(matchingEntry[1]);
   }
 
