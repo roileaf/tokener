@@ -13,6 +13,7 @@ const KEY_COMMANDS = {
   g: 'tool-wand',
   p: 'tool-pin',
   f: 'tool-region',
+  m: 'mask-show',
   v: 'tool-move',
   escape: 'tool-move',
   x: 'swap',
@@ -52,6 +53,58 @@ const SECOND_MODES = { erase: 'paint', restore: 'cut' };
 export function getToolButton(tool) {
   if (!tool) return 'move';
   return SECOND_MODES[tool] ?? tool;
+}
+
+/**
+ * The panels whose toolbar shows a tool, its home panel first. The toolbar only offers the open
+ * panel's tools; Move (no tool) and undo belong to every panel.
+ */
+const TOOL_PANELS = Object.freeze({
+  cut: ['cutout', 'topdown'],
+  restore: ['cutout', 'topdown'],
+  wand: ['cutout', 'topdown'],
+  repaint: ['topdown'],
+  paint: ['frame', 'layers'],
+  erase: ['frame', 'layers'],
+  select: ['frame', 'layers'],
+  pin: ['animate'],
+  region: ['animate'],
+});
+
+export function getToolPanels(tool) {
+  return tool ? (TOOL_PANELS[tool] ?? null) : null;
+}
+
+export function isToolInPanel(tool, panel) {
+  const panels = getToolPanels(tool);
+  return !panels || panels.includes(panel);
+}
+
+/** The tools that paint the creature's pop-out mask: the brush (either mode) and click-to-select. */
+export function isPopOutBrushTool(tool) {
+  return tool === 'paint' || tool === 'erase' || tool === 'select';
+}
+
+/** The tools that paint with a round brush, so the brush size matters only while one is active. */
+const BRUSH_SIZE_TOOLS = ['paint', 'erase', 'cut', 'restore', 'region', 'repaint'];
+
+export function usesBrushSize(tool) {
+  return BRUSH_SIZE_TOOLS.includes(tool);
+}
+
+/** The pop-out mask brushes have a hardness: a soft brush fades the mask's edge. */
+export function usesBrushHardness(tool) {
+  return tool === 'paint' || tool === 'erase';
+}
+
+/**
+ * How to draw a brush of `width` at `hardness` (0 soft to 1 hard): a thinner solid core blurred
+ * outwards, so the soft edge still ends near the brush circle.
+ */
+export function getSoftBrush(width, hardness = 1) {
+  const hard = Math.min(1, Math.max(0, Number.isFinite(hardness) ? hardness : 1));
+  const soft = 1 - hard;
+  return { lineWidth: width * (1 - soft / 2), blur: (width * soft) / 8 };
 }
 
 /** Background cleanup tools edit the cut-out itself; the others edit the pop-out mask. */

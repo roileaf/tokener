@@ -25,6 +25,13 @@ export const LAYER_TYPES = Object.freeze([
   'tint',
   'image',
 ]);
+/** The Add layer menu's groups, by what a layer is for. Every type is in exactly one. */
+export const LAYER_MENU_GROUPS = Object.freeze([
+  Object.freeze({ key: 'backdrop', types: Object.freeze(['aura', 'pattern', 'image']) }),
+  Object.freeze({ key: 'magic', types: Object.freeze(['runes', 'sparkles', 'vignette']) }),
+  Object.freeze({ key: 'creature', types: Object.freeze(['shadow', 'outline', 'tint']) }),
+]);
+
 export const PATTERN_STYLES = Object.freeze(['hex', 'scales', 'stars', 'stripes', 'stone', 'dots']);
 export const LAYER_PLACES = Object.freeze(['behind', 'popout', 'front']);
 /** The places a layer type offers; only image layers can pop out of the frame. */
@@ -54,6 +61,15 @@ export const LAYER_MASK_MAX_LENGTH = 400000;
 export const LAYER_SCALE_MIN = 0.25;
 export const LAYER_SCALE_MAX = 3;
 export const LAYER_OFFSET_MAX = 2;
+export const LAYER_NAME_MAX = 40;
+const NUDGE_STEP = 0.01;
+const NUDGE_STEP_LARGE = 0.1;
+const NUDGE_KEYS = Object.freeze({
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+});
 
 const LAYER_DEFAULTS = Object.freeze({
   aura: { color: '#7fd4ff', color2: '#3a5bd9', opacity: 0.8, scale: 1, density: 0.5 },
@@ -91,6 +107,133 @@ export function isPopOutLayer(layer) {
   return layer?.type === 'image' && layer.place === 'popout';
 }
 
+/* -------------------------------------------- */
+/*  The stack as the panel shows it             */
+/* -------------------------------------------- */
+
+/**
+ * Where a layer sits around the token's fixed parts, top first: `front` (over the frame),
+ * `over` (between the frame and the creature), `creature` (effects on the creature) or `behind`
+ * (under the creature; pop-out images too).
+ */
+export function getLayerZone(layer) {
+  const stage = getLayerStage(layer);
+  return stage === 'pop' ? 'behind' : stage;
+}
+
+/** The zones a layer type can sit in; only runes and pictures move across the frame. */
+export function getLayerZones(type) {
+  if (type === 'runes' || type === 'image') return ['front', 'behind'];
+  return [getLayerZone({ type })];
+}
+
+/**
+ * The rows of the layer panel, top first: layers over the frame, the frame, layers between the
+ * frame and the creature, the creature with its effects, then layers behind it. The frame and
+ * creature rows are fixed; where a layer sits among them says where it draws.
+ */
+export function getLayerStackRows(layers) {
+  const list = Array.isArray(layers) ? layers : [];
+  const zone = (name) =>
+    list
+      .filter((layer) => getLayerZone(layer) === name)
+      .reverse()
+      .map((layer) => ({ kind: 'layer', layer }));
+  return [
+    ...zone('front'),
+    { kind: 'frame' },
+    ...zone('over'),
+    { kind: 'creature' },
+    ...zone('creature'),
+    ...zone('behind'),
+  ];
+}
+
+/** The zone just under a row (or at the top of the stack when there is none). */
+function zoneUnder(row) {
+  if (!row) return 'front';
+  if (row.kind === 'frame') return 'over';
+  if (row.kind === 'creature') return 'creature';
+  return getLayerZone(row.layer);
+}
+
+/** The zone just over a row (or at the bottom of the stack when there is none). */
+function zoneOver(row) {
+  if (!row) return 'behind';
+  if (row.kind === 'frame') return 'front';
+  if (row.kind === 'creature') return 'over';
+  return getLayerZone(row.layer);
+}
+
+/** The layer moved into `zone`, its place changed to match; a pop-out picture stays one behind. */
+function placeInZone(layer, zone) {
+  if (!getLayerFields(layer.type).place) return layer;
+  if (zone === 'front') return { ...layer, place: 'front' };
+  return { ...layer, place: layer.place === 'popout' ? 'popout' : 'behind' };
+}
+
+/**
+ * Puts the layer into the gap `slot` of `rows` (the stack without it), in the first of `zones`
+ * it can use; null when it can use none. Returns the stack, bottom first.
+ */
+function insertAtSlot(rows, layer, slot, zones) {
+  const allowed = getLayerZones(layer.type);
+  const zone = zones.find((name) => allowed.includes(name));
+  if (!zone) return null;
+  const next = [...rows];
+  next.splice(slot, 0, { kind: 'layer', layer: placeInZone(layer, zone) });
+  return next
+    .filter((row) => row.kind === 'layer')
+    .map((row) => row.layer)
+    .reverse();
+}
+
+function splitStack(layers, id) {
+  const list = Array.isArray(layers) ? layers : [];
+  const layer = list.find((entry) => entry.id === id);
+  if (!layer) return null;
+  const all = getLayerStackRows(list);
+  const slot = all.findIndex((row) => row.kind === 'layer' && row.layer.id === id);
+  return { layer, slot, rows: all.filter((_, index) => index !== slot) };
+}
+
+/**
+ * Moves a layer to just above or below a row of the panel: another layer's id, `frame` or
+ * `creature`. Crossing the frame changes where runes and pictures draw. Returns the new stack
+ * (bottom first), or null when the layer cannot draw there.
+ */
+export function moveLayerInStack(layers, id, target, below) {
+  const split = splitStack(layers, id);
+  if (!split || target === id) return null;
+  const { layer, rows } = split;
+  const index = rows.findIndex((row) =>
+    row.kind === 'layer' ? row.layer.id === target : row.kind === target,
+  );
+  if (index < 0) return null;
+  const slot = below ? index + 1 : index;
+  // The zone on the target's side of the gap comes first: dropping over the frame means on it.
+  const zones = below
+    ? [zoneUnder(rows[index]), zoneOver(rows[index + 1])]
+    : [zoneOver(rows[index]), zoneUnder(rows[index - 1])];
+  return insertAtSlot(rows, layer, slot, zones);
+}
+
+/**
+ * Moves a layer one place up (`-1`) or down (`1`) in the panel, skipping gaps where it cannot
+ * draw (runes step over the creature onto the frame). Null when it is already as far as it goes.
+ */
+export function stepLayerInStack(layers, id, direction) {
+  const split = splitStack(layers, id);
+  if (!split) return null;
+  const { layer, rows, slot } = split;
+  const step = direction < 0 ? -1 : 1;
+  for (let gap = slot + step; gap >= 0 && gap <= rows.length; gap += step) {
+    const result = insertAtSlot(rows, layer, gap, [zoneUnder(rows[gap - 1]), zoneOver(rows[gap])]);
+    if (result) return result;
+  }
+  return null;
+}
+
 /** Which settings a layer type uses, for the panel. */
 export function getLayerFields(type) {
   const defaults = LAYER_DEFAULTS[type] ?? {};
@@ -117,6 +260,39 @@ export function createLayer(type, { seed, id } = {}) {
     id: id ?? newLayerId(),
     seed: seed ?? randomSeed(),
   });
+}
+
+/**
+ * The stack with a copy of layer `id` just above it (later in the bottom-first stack), unlocked,
+ * with the given id and name; null when the layer is missing or the stack is full.
+ */
+export function duplicateLayer(layers, id, { id: copyId, name } = {}) {
+  const stack = normalizeLayers(layers);
+  const index = stack.findIndex((layer) => layer.id === id);
+  if (index < 0 || stack.length >= MAX_LAYERS) return null;
+  const copy = normalizeLayer({
+    ...stack[index],
+    id: copyId ?? newLayerId(),
+    name: name ?? stack[index].name,
+    locked: false,
+  });
+  stack.splice(index + 1, 0, copy);
+  return stack;
+}
+
+/**
+ * The new offsets for an arrow key on a picture layer: a small step, ten times that with Shift.
+ * Null when the key is not an arrow or the layer is not an unlocked picture.
+ */
+export function getImageLayerNudge(layer, key, { shiftKey = false } = {}) {
+  const direction = NUDGE_KEYS[key];
+  if (!direction || layer?.type !== 'image' || !layer.path || layer.locked) return null;
+  const step = shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+  const move = (value, sign) =>
+    Math.round(
+      clamp(numberOr(value, 0) + sign * step, -LAYER_OFFSET_MAX, LAYER_OFFSET_MAX) * 1000,
+    ) / 1000;
+  return { offsetX: move(layer.offsetX, direction[0]), offsetY: move(layer.offsetY, direction[1]) };
 }
 
 export function normalizeLayers(value) {
@@ -150,6 +326,10 @@ export function normalizeLayer(raw) {
     style: PATTERN_STYLES.includes(raw.style) ? raw.style : (defaults.style ?? ''),
     place: getLayerPlaces(raw.type).includes(raw.place) ? raw.place : (defaults.place ?? 'behind'),
     blend: LAYER_BLENDS.includes(raw.blend) ? raw.blend : 'normal',
+    // A name the user gave the layer; empty shows the layer type.
+    name: typeof raw.name === 'string' ? raw.name.trim().slice(0, LAYER_NAME_MAX) : '',
+    // A locked layer keeps its settings, position and mask until it is unlocked.
+    locked: Boolean(raw.locked),
   };
   if (raw.type === 'image') {
     layer.path = typeof raw.path === 'string' ? raw.path.trim().slice(0, 500) : '';
@@ -179,8 +359,8 @@ export function rollVariant(layers, seed) {
   // At least 30° away from the original, so no variant looks like the stack it came from.
   const hueShift = (30 + random() * 150) * (random() < 0.5 ? -1 : 1);
   return normalizeLayers(layers).map((layer) => {
-    // A picture the user chose is theirs: variants leave it where they put it.
-    if (layer.type === 'image') return layer;
+    // A picture the user chose is theirs, and a locked layer is kept: variants leave both as is.
+    if (layer.type === 'image' || layer.locked) return layer;
     const next = {
       ...layer,
       seed: Math.floor(random() * 2 ** 31),

@@ -41,7 +41,13 @@ import {
   getMaskShortcut,
   getStrokeMode,
   getToolButton,
+  getToolPanels,
   isCleanupTool,
+  isPopOutBrushTool,
+  usesBrushHardness,
+  usesBrushSize,
+  getSoftBrush,
+  isToolInPanel,
   stepBrushSize,
   stepViewScale,
 } from './creator-shortcuts.js';
@@ -68,6 +74,7 @@ import {
   PARTICLE_KINDS,
 } from './animation-effects.js';
 import { applyCreatedTokenCandidate, getCreatedTokenApplyActions } from './picker-app.js';
+import { getSaveChoices, normalizeSaveTarget, resolveSaveChoice } from './creator-save.js';
 import {
   canPlayWithTool,
   clearEffectCaches,
@@ -174,21 +181,28 @@ import {
   applyCreatureLayers,
   createLayer,
   drawLayerStage,
+  duplicateLayer,
   generateLayerStack,
+  getImageLayerNudge,
   getLayerFields,
-  getLayerPlaces,
+  getLayerStackRows,
   getLayerStage,
+  getLayerZone,
   LAYER_BLENDS,
   LAYER_MASK_MAX_LENGTH,
+  LAYER_MENU_GROUPS,
+  LAYER_NAME_MAX,
   LAYER_OFFSET_MAX,
   LAYER_SCALE_MAX,
   LAYER_SCALE_MIN,
   LAYER_TYPES,
   MAX_LAYERS,
+  moveLayerInStack,
   normalizeLayers,
   PATTERN_STYLES,
   randomSeed,
   rollVariants,
+  stepLayerInStack,
 } from './token-layers.js';
 import { clamp, getDocumentActor, localize, normalizeHudElement, numberOr } from './utils.js';
 
@@ -462,6 +476,8 @@ export function normalizeTokenCreatorOptions(value = {}) {
     frameImageOver: Boolean(options.frameImageOver),
     popOut: Boolean(options.popOut),
     popOutShadow: Boolean(options.popOutShadow),
+    // The save button's last choice, so the main button repeats it.
+    saveTarget: normalizeSaveTarget(options.saveTarget),
     originalInside: frameInside === 'original',
     breakoutRoom: clamp(
       Math.round(numberOr(options.breakoutRoom, defaults.breakoutRoom) / 5) * 5,
@@ -571,6 +587,8 @@ export function getTokenCreatorApplicationClass() {
       this.popOutMask = null;
       this.maskTool = null;
       this.brushSize = DEFAULT_BRUSH_SIZE;
+      this.brushHardness = 1;
+      this.showMask = false;
       this._maskVersion = 0;
       this._maskHistory = { undo: [], redo: [] };
       this._pointer = null;
@@ -694,6 +712,9 @@ function prepareCreatorContext(app) {
     options,
     previewSize: PREVIEW_SIZE,
     brushSize: app.brushSize,
+    showBrushSize: isBrushSizeShown(app),
+    brushHardness: Math.round((app.brushHardness ?? 1) * 100),
+    showBrushHardness: isBrushHardnessShown(app),
     zoom: {
       min: ZOOM_MIN,
       max: ZOOM_MAX,
@@ -706,7 +727,6 @@ function prepareCreatorContext(app) {
       value: panel.value,
       icon: panel.icon,
       label: localize(`Creator.Panel.${panel.value}`, panel.value),
-      short: localize(`Creator.PanelShort.${panel.value}`, panel.value),
     })),
     canFlip: canFlip(app),
     editTargets: EDIT_TARGETS.filter(
@@ -773,10 +793,14 @@ function prepareCreatorContext(app) {
       value: blend,
       label: localize(`Creator.Layers.Blend.${blend}`, blend),
     })),
-    layerTypes: LAYER_TYPES.map((type) => ({
-      value: type,
-      icon: LAYER_ICONS[type],
-      label: localize(`Creator.Layers.Type.${type}`, type),
+    layerMenuGroups: LAYER_MENU_GROUPS.map((group) => ({
+      label: localize(`Creator.Layers.Group.${group.key}`, group.key),
+      types: group.types.map((type) => ({
+        value: type,
+        icon: LAYER_ICONS[type],
+        label: localize(`Creator.Layers.Type.${type}`, type),
+        hint: localize(`Creator.Layers.TypeHint.${type}`, ''),
+      })),
     })),
     frameInsides: FRAME_INSIDES.map((mode) => ({
       value: mode,
@@ -796,7 +820,7 @@ function prepareCreatorContext(app) {
       label: `${size}px`,
       selected: options.outputSize === size,
     })),
-    applyActions: actions,
+    saveMenu: getSaveMenu(app, actions),
     animation: {
       available: app.animationSupported,
       time: formatLoopPercent(app.animationTime),
@@ -855,6 +879,9 @@ function prepareCreatorContext(app) {
     },
     labels: {
       animateTitle: localize('Creator.Animate.Title', 'Animate'),
+      animateGroupMotion: localize('Creator.Animate.Group.Motion', 'Motion'),
+      animateGroupTimeline: localize('Creator.Animate.Group.Timeline', 'Timeline'),
+      animateGroupPin: localize('Creator.Animate.Group.Pin', 'Selected pin'),
       animatePlay: localize('Creator.Animate.Play', 'Play'),
       animatePause: localize('Creator.Animate.Pause', 'Pause'),
       animateAddKeyframe: localize('Creator.Animate.AddKeyframe', 'Add keyframe'),
@@ -942,7 +969,11 @@ function prepareCreatorContext(app) {
         'Creator.FlipVerticalTooltip',
         'Mirror the image top to bottom, with its touch-ups, pop-out, effect regions and pins. In Portrait mode a separate portrait image flips on its own; a portrait linked to the token flips the token too.',
       ),
-      portrait: localize('Creator.UsePortrait', 'Use portrait'),
+      portrait: localize('Creator.UsePortrait', 'Actor portrait'),
+      portraitTooltip: localize(
+        'Creator.UsePortraitTooltip',
+        "Load the actor's portrait image as the art.",
+      ),
       dropHint: localize(
         'Creator.DropHint',
         'Drop or paste an image here. Drag to move, scroll to zoom.',
@@ -984,6 +1015,10 @@ function prepareCreatorContext(app) {
       borderWidth: localize('Creator.BorderWidth', 'Border width'),
       borderColor: localize('Creator.BorderColor', 'Border colour'),
       frameImage: localize('Creator.FrameImage', 'Choose ring image'),
+      frameImageHintShort: localize(
+        'Creator.FrameImageHintShort',
+        'A ring picture with a see-through middle.',
+      ),
       frameImageHint: localize(
         'Creator.FrameImageHint',
         'Any ring picture with a see-through middle. The art fills its opening; the ring is saved into the token image.',
@@ -1044,6 +1079,19 @@ function prepareCreatorContext(app) {
       viewResetTooltip: localize('Creator.ViewResetTooltip', 'Reset the view (0)'),
       viewLabel: `${Math.round(app.viewport.scale * 100)}%`,
       brushSize: localize('Creator.BrushSize', 'Brush size'),
+      brushHardness: localize('Creator.BrushHardness', 'Hardness'),
+      brushHardnessTooltip: localize(
+        'Creator.BrushHardnessTooltip',
+        'How sharp the pop-out brush edge is: lower values fade what pops out into the art.',
+      ),
+      maskShowTooltip: localize(
+        'Creator.MaskShowTooltip',
+        'Show what pops out even when no brush is in hand (M)',
+      ),
+      maskHintShort: localize(
+        'Creator.MaskHintShort',
+        'Outlined parts pop out; strokes may cross the frame edge.',
+      ),
       maskHint: localize(
         'Creator.MaskHint',
         'Only the art outside the frame can pop out, so brush strokes may cross the frame edge. With a mask tool active, outlined parts pop out and faded parts stay inside.',
@@ -1103,9 +1151,19 @@ function prepareCreatorContext(app) {
             ]
           : []),
         {
+          keys: `${kbd('M')}`,
+          label: localize('Creator.ShortcutShowMask', 'Show or hide what pops out'),
+          popOut: true,
+        },
+        {
           keys: `${kbd('[')} ${kbd(']')} / ${kbd('Ctrl')} ${localize('Creator.ShortcutWheel', 'wheel')}`,
           label: localize('Creator.ShortcutBrush', 'Brush size'),
           popOut: true,
+        },
+        {
+          keys: `${kbd('←')} ${kbd('→')} ${kbd('↑')} ${kbd('↓')} / ${kbd('Shift')}`,
+          label: localize('Creator.ShortcutNudge', 'Nudge the active picture layer'),
+          tokenOnly: true,
         },
         {
           keys: `${kbd('Ctrl')} ${kbd('Z')} / ${kbd('Ctrl')} ${kbd('Shift')} ${kbd('Z')}`,
@@ -1113,6 +1171,10 @@ function prepareCreatorContext(app) {
           popOut: true,
         },
       ],
+      ringHintShort: localize(
+        'Creator.RingHintShort',
+        'Foundry draws the ring around a see-through creature.',
+      ),
       ringHint: localize(
         'Creator.RingHint',
         'Saves a transparent subject and enables the dynamic token ring. Foundry draws the ring.',
@@ -1129,7 +1191,11 @@ function prepareCreatorContext(app) {
       ringColors: localize('Creator.RingColors', 'Set ring colours'),
       ringColor: localize('Creator.RingColor', 'Ring'),
       ringBackgroundColor: localize('Creator.RingBackgroundColor', 'Background'),
-      zoom: localize('Creator.Zoom', 'Zoom'),
+      zoom: localize('Creator.Zoom', 'Art size'),
+      artSizeTooltip: localize(
+        'Creator.ArtSizeTooltip',
+        'How big the art is inside the token. The preview zoom is separate.',
+      ),
       resetView: localize('Creator.ResetView', 'Reset position'),
       output: localize('Creator.Output', 'Output'),
       portraitHeading: localize('Creator.PortraitHeading', 'Portrait'),
@@ -1138,7 +1204,7 @@ function prepareCreatorContext(app) {
         'Creator.PortraitSeparateHint',
         'Loading an image here changes the portrait only.',
       ),
-      fromPortrait: localize('Creator.FromPortrait', 'From portrait'),
+      fromPortrait: localize('Creator.FromPortrait', 'Edited portrait'),
       autoCompose: localize('Creator.AutoCompose', 'Auto compose'),
       autoComposeTooltip: localize(
         'Creator.AutoComposeTooltip',
@@ -1185,6 +1251,10 @@ function prepareCreatorContext(app) {
       ),
       repaintButton: localize('Creator.TopDownRepaint', 'Repaint the painted area'),
       repaintClear: localize('Creator.TopDownRepaintClear', 'Clear the painted area'),
+      repaintHintShort: localize(
+        'Creator.TopDownRepaintHintShort',
+        'Paint where the change goes and describe it: only that area is redrawn.',
+      ),
       repaintHint: localize(
         'Creator.TopDownRepaintHint',
         'Paint with the Repaint brush where the change goes (for a new part, from the body outwards), describe it, and only that area is redrawn.',
@@ -1200,6 +1270,10 @@ function prepareCreatorContext(app) {
       topDownStanceTooltip: localize(
         'Creator.TopDownStanceTooltip',
         'Make the token in more stances: each keeps its own versions, and saving keeps every stance made, so the Token HUD can switch between them.',
+      ),
+      topDownHintShort: localize(
+        'Creator.TopDownHintShort',
+        'Redraws the portrait as seen from above. Saving makes both tokens.',
       ),
       topDownHint: localize(
         'Creator.TopDownHint',
@@ -1237,9 +1311,95 @@ function prepareCreatorContext(app) {
         'Creator.PortraitHint',
         'Actor, Portrait and Both save this portrait. Left untouched, the original image is used.',
       ),
-      save: localize('Creator.SaveOnly', 'Save only'),
+      saveMore: localize('Creator.SaveMore', 'More ways to save'),
     },
   };
+}
+
+/**
+ * The save button: the main part repeats the last choice (Token by default), the arrow opens a
+ * menu of every place to save with what each one changes.
+ */
+function getSaveMenu(app, actions) {
+  const byAction = new Map(actions.map((option) => [option.action, option]));
+  const describe = (action) => ({
+    action,
+    label: localize(`Creator.SaveTo.${action}`, SAVE_LABELS[action] ?? action),
+    description:
+      action === 'save'
+        ? localize(
+            'Creator.SaveFileHint',
+            'Write the image to your token art folder without changing the token or actor.',
+          )
+        : (byAction.get(action)?.tooltip ?? ''),
+  });
+  const main = resolveSaveChoice(app.creatorOptions.saveTarget, actions);
+  return {
+    main: describe(main),
+    choices: getSaveChoices(actions).map((action) => ({
+      ...describe(action),
+      selected: action === main,
+    })),
+  };
+}
+
+const SAVE_LABELS = Object.freeze({
+  token: 'Save to token',
+  actor: 'Save to actor',
+  portrait: 'Save as portrait',
+  both: 'Save to token and actor',
+  save: 'Save file only',
+});
+
+function isSaveMenuOpen(app) {
+  return Boolean(getCreatorRoot(app)?.querySelector('[data-save-menu]:not([hidden])'));
+}
+
+function setSaveMenuOpen(app, open) {
+  const root = getCreatorRoot(app);
+  const menu = root?.querySelector('[data-save-menu]');
+  if (!menu) return;
+  menu.toggleAttribute('hidden', !open);
+  root
+    .querySelector('[data-creator-action="save-menu"]')
+    ?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) menu.querySelector('.is-selected, [data-save-action]')?.focus?.();
+}
+
+/** Saves to a menu choice and makes it the main button's choice from now on. */
+async function chooseSave(app, action) {
+  setSaveMenuOpen(app, false);
+  const target = normalizeSaveTarget(action);
+  if (!target) return;
+  if (app.creatorOptions.saveTarget !== target) {
+    app.creatorOptions = normalizeTokenCreatorOptions({
+      ...app.creatorOptions,
+      saveTarget: target,
+    });
+    saveCreatorDefaults(app.creatorOptions);
+    syncSaveButton(app);
+  }
+  await runSave(app, target);
+}
+
+function syncSaveButton(app) {
+  const root = getCreatorRoot(app);
+  if (!root) return;
+  const menu = getSaveMenu(app, getCreatedTokenApplyActions(app.tokenDocument));
+  const main = root.querySelector('[data-creator-action="save-main"]');
+  if (main) {
+    main.dataset.saveAction = menu.main.action;
+    main.dataset.tooltip = menu.main.description;
+    const label = main.querySelector('[data-save-label]');
+    if (label) label.textContent = menu.main.label;
+  }
+  root.querySelectorAll('[data-creator-action="save-choice"]').forEach((item) => {
+    item.classList.toggle('is-selected', item.dataset.saveAction === menu.main.action);
+  });
+}
+
+function runSave(app, action) {
+  return createToken(app, action === 'save' ? null : action);
 }
 
 function activateCreatorListeners(app) {
@@ -1275,9 +1435,19 @@ function bindLayerDragging(app, root) {
     const box = row.getBoundingClientRect();
     return event.clientY > box.top + box.height / 2;
   };
+  // A drop only shows where the layer can draw: sparkles never go under the frame, say.
+  const canDrop = (row, event) =>
+    Boolean(
+      moveLayerInStack(
+        app.creatorOptions.layers,
+        app._dragLayerId,
+        row.dataset.layerRow,
+        isBelow(row, event),
+      ),
+    );
   root.addEventListener('dragstart', (event) => {
     const row = rowAt(event);
-    if (!row) return;
+    if (!row || row.classList.contains('is-fixed')) return;
     app._dragLayerId = row.dataset.layerRow;
     row.classList.add('is-dragging');
     if (event.dataTransfer) {
@@ -1288,12 +1458,14 @@ function bindLayerDragging(app, root) {
   root.addEventListener('dragover', (event) => {
     const row = rowAt(event);
     if (!row || !app._dragLayerId) return;
+    const allowed = canDrop(row, event);
+    root.querySelectorAll('.is-drop-above, .is-drop-below').forEach((other) => {
+      if (other !== row || !allowed) other.classList.remove('is-drop-above', 'is-drop-below');
+    });
+    if (!allowed) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const below = isBelow(row, event);
-    root.querySelectorAll('.is-drop-above, .is-drop-below').forEach((other) => {
-      if (other !== row) other.classList.remove('is-drop-above', 'is-drop-below');
-    });
     row.classList.toggle('is-drop-above', !below);
     row.classList.toggle('is-drop-below', below);
   });
@@ -1311,6 +1483,14 @@ function bindLayerDragging(app, root) {
   root.addEventListener('dragend', () => {
     app._dragLayerId = null;
     clearMarks();
+  });
+  // Double-clicking a layer edits its name, as in Photoshop.
+  root.addEventListener('dblclick', (event) => {
+    const row = rowAt(event);
+    if (!row || row.classList.contains('is-fixed')) return;
+    const input = root.querySelector('[data-layer-name]');
+    input?.focus?.();
+    input?.select?.();
   });
 }
 
@@ -1395,6 +1575,7 @@ function bindPreviewInteractions(app, canvas) {
     if (layerHit) {
       event.preventDefault();
       stopAnimationPlayback(app);
+      pushLayerHistory(app);
       drag = startLayerDrag(layerHit, getTokenPoint(app, canvas, event));
       canvas.setPointerCapture?.(event.pointerId);
       return;
@@ -1405,6 +1586,7 @@ function bindPreviewInteractions(app, canvas) {
       stopAnimationPlayback(app);
       const mode = getLayerMaskStrokeMode(event);
       const point = getTokenPoint(app, canvas, event);
+      pushLayerHistory(app);
       drag = { mode, layerMask: true, last: point };
       paintLayerMask(app, point, point, mode);
       canvas.setPointerCapture?.(event.pointerId);
@@ -1617,10 +1799,34 @@ function bindPreviewInteractions(app, canvas) {
 }
 
 function handleCreatorKeyDown(app, event) {
-  if (!app.rendered || !isCreatorKeyboardTarget(app, event)) return;
+  if (!app.rendered) return;
+  if (event.key === 'Escape' && isSaveMenuOpen(app)) {
+    event.preventDefault();
+    event.stopPropagation();
+    setSaveMenuOpen(app, false);
+    return;
+  }
+  if (event.target?.dataset && 'layerName' in event.target.dataset) {
+    // Enter keeps the new name, Esc goes back to the old one.
+    if (event.key === 'Escape') event.target.value = getSelectedLayer(app)?.name ?? '';
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      event.target.blur?.();
+    }
+    return;
+  }
+  if (!isCreatorKeyboardTarget(app, event)) return;
+  if (nudgeActiveLayer(app, event)) return;
   const command = getMaskShortcut(event);
   if (!command) {
     if (event.key === 'Shift' || event.key === 'Alt') refreshPointerMode(app, event);
+    return;
+  }
+  // Esc leaves layer painting or background moving before it does anything else.
+  if (event.key === 'Escape' && leaveCreatorMode(app)) {
+    event.preventDefault();
+    event.stopPropagation();
     return;
   }
   if (command === 'tool-move' && event.key === 'Escape' && !app.maskTool) return;
@@ -1673,6 +1879,9 @@ function handleCreatorKeyDown(app, event) {
     case 'auto':
       resetPopOutMask(app);
       return;
+    case 'mask-show':
+      toggleShowMask(app);
+      return;
     case 'brush-smaller':
     case 'brush-larger':
       setBrushSize(app, stepBrushSize(app.brushSize, command === 'brush-larger' ? 1 : -1));
@@ -1717,10 +1926,12 @@ export function handleCreatorInput(app, event) {
     return;
   }
   if (target?.dataset?.layerParam) {
+    beginLayerGesture(app);
     updateLayerParam(app, target);
     return;
   }
   if (name === 'layerOpacity') {
+    beginLayerGesture(app);
     const layer = getSelectedLayer(app);
     const value = Number(target.value);
     if (layer && Number.isFinite(value))
@@ -1758,6 +1969,10 @@ export function handleCreatorInput(app, event) {
   }
   if (name === 'brushSize') {
     setBrushSize(app, Number(target.value));
+    return;
+  }
+  if (name === 'brushHardness') {
+    app.brushHardness = clamp(Number(target.value) / 100, 0, 1);
     return;
   }
   if (name === 'animationTime') {
@@ -1827,6 +2042,8 @@ export async function handleCreatorChange(app, event) {
   }
   if (target?.dataset?.effectParam) return;
   if (target?.name === 'layerOpacity' || target?.name === 'layerBlend') {
+    if (target.name === 'layerBlend') beginLayerGesture(app);
+    app._layerGesture = false;
     const layer = getSelectedLayer(app);
     if (layer && target.name === 'layerBlend')
       setLayerValues(app, layer.id, { blend: target.value });
@@ -1839,7 +2056,23 @@ export async function handleCreatorChange(app, event) {
     applyLayerPreset(app, target.value === '' ? -1 : Number(target.value));
     return;
   }
+  if (target?.dataset && 'layerName' in target.dataset) {
+    renameLayer(app, target.dataset.layerId, target.value);
+    return;
+  }
+  if (target?.dataset && 'layerPopout' in target.dataset) {
+    const id = target.dataset.layerId;
+    const place = target.checked ? 'popout' : 'behind';
+    setLayers(
+      app,
+      app.creatorOptions.layers.map((layer) => (layer.id === id ? { ...layer, place } : layer)),
+      { keepVariants: true },
+    );
+    return;
+  }
   if (target?.dataset?.layerParam) {
+    beginLayerGesture(app);
+    app._layerGesture = false;
     updateLayerParam(app, target);
     saveCreatorDefaults(app.creatorOptions);
     // A new style or place changes which settings the layer shows.
@@ -1884,6 +2117,9 @@ export async function handleCreatorChange(app, event) {
 }
 
 async function handleCreatorClick(app, event) {
+  // A click anywhere outside the save button closes its menu.
+  if (!event.target?.closest?.('[data-save-group]') && isSaveMenuOpen(app))
+    setSaveMenuOpen(app, false);
   const button = event.target?.closest?.('[data-creator-action]');
   if (!button) return;
   event.preventDefault();
@@ -1932,11 +2168,26 @@ async function handleCreatorClick(app, event) {
         app._maskLayerId === button.dataset.layerId ? null : button.dataset.layerId,
       );
       return;
+    case 'mode-done':
+      leaveCreatorMode(app);
+      return;
     case 'layer-mask-reset':
       resetLayerMask(app, button.dataset.layerId);
       return;
+    case 'layer-fixed-open':
+      if (event.target?.closest?.('[data-creature-mask-thumb]')) {
+        toggleMaskPainting(app, 'creature');
+        return;
+      }
+      setCreatorPanel(app, button.dataset.panel);
+      return;
     case 'layer-open':
       app._openLayerId = button.dataset.layerId;
+      // As in Photoshop, clicking a layer's mask thumbnail picks the layer and paints its mask.
+      if (event.target?.closest?.('[data-layer-mask-thumb]')) {
+        toggleMaskPainting(app, button.dataset.layerId);
+        return;
+      }
       renderLayerList(app);
       renderCreatorPreview(app);
       return;
@@ -1951,6 +2202,8 @@ async function handleCreatorClick(app, event) {
     case 'layer-down':
     case 'layer-reseed':
     case 'layer-remove':
+    case 'layer-duplicate':
+    case 'layer-lock':
       editLayer(app, button.dataset.layerId, button.dataset.creatorAction);
       return;
     case 'layers-variants':
@@ -2093,6 +2346,9 @@ async function handleCreatorClick(app, event) {
     case 'mask-auto':
       resetPopOutMask(app);
       return;
+    case 'mask-show':
+      toggleShowMask(app);
+      return;
     case 'mask-clear':
       if (!app.cutout) return;
       pushMaskHistory(app, 'popout');
@@ -2118,11 +2374,15 @@ async function handleCreatorClick(app, event) {
       syncZoomInput(app);
       renderCreatorPreview(app);
       return;
-    case 'save':
-      await createToken(app, null);
+    case 'save-main':
+      setSaveMenuOpen(app, false);
+      await runSave(app, button.dataset.saveAction);
       return;
-    case 'apply':
-      await createToken(app, button.dataset.applyAction);
+    case 'save-menu':
+      setSaveMenuOpen(app, !isSaveMenuOpen(app));
+      return;
+    case 'save-choice':
+      await chooseSave(app, button.dataset.saveAction);
       return;
   }
 }
@@ -2280,6 +2540,10 @@ function setCreatorPanel(app, panel) {
     button.classList.toggle('is-active', value === shown);
     button.setAttribute('aria-pressed', value === shown ? 'true' : 'false');
   });
+  // The toolbar only shows this panel's tools, so a tool from another panel stops here.
+  if (app.maskTool && !isToolInPanel(app.maskTool, shown)) setMaskTool(app, null);
+  if (app._maskLayerId && shown !== 'layers') setMaskLayer(app, null);
+  if (app.fillMove && !['image', 'frame'].includes(shown)) setFillMove(app, false);
   // Each panel starts at its top.
   if (panel) {
     const controls = root?.querySelector('.pf2e-tokener-creator-controls');
@@ -2309,11 +2573,27 @@ const LAYER_ICONS = Object.freeze({
 });
 
 function setLayers(app, layers, { keepVariants = false } = {}) {
+  pushLayerHistory(app);
   app.creatorOptions = normalizeTokenCreatorOptions({ ...app.creatorOptions, layers });
   if (!keepVariants) app._layerVariants = null;
   saveCreatorDefaults(app.creatorOptions);
   syncLayerControls(app);
   renderCreatorPreview(app);
+}
+
+/** One undo step for the layer stack, taken before it changes. */
+function pushLayerHistory(app) {
+  if (app._maskHistory) pushMaskHistory(app, 'layers');
+}
+
+/**
+ * Slider drags, colour picks and typing send many inputs: the first one of a gesture takes the
+ * undo step, and the closing change event ends the gesture.
+ */
+function beginLayerGesture(app) {
+  if (app._layerGesture) return;
+  app._layerGesture = true;
+  pushLayerHistory(app);
 }
 
 function toggleLayerMenu(app, open) {
@@ -2372,15 +2652,85 @@ function editLayer(app, id, action) {
   const index = layers.findIndex((layer) => layer.id === id);
   if (index < 0) return;
   const layer = layers[index];
+  // A locked layer can still be shown, hidden, moved in the stack, copied or unlocked.
+  if (layer.locked && (action === 'layer-remove' || action === 'layer-reseed')) return;
   if (action === 'layer-remove') layers.splice(index, 1);
   else if (action === 'layer-toggle') layers[index] = { ...layer, enabled: !layer.enabled };
   else if (action === 'layer-reseed') layers[index] = { ...layer, seed: randomSeed() };
-  else {
-    const to = action === 'layer-up' ? index + 1 : index - 1;
-    if (to < 0 || to >= layers.length) return;
-    [layers[index], layers[to]] = [layers[to], layers[index]];
+  else if (action === 'layer-lock') {
+    layers[index] = { ...layer, locked: !layer.locked };
+    setLayers(app, layers, { keepVariants: true });
+    // Locking the layer whose mask is being painted puts the brush down.
+    if (!layer.locked && app._maskLayerId === id) setMaskLayer(app, null);
+    return;
+  } else if (action === 'layer-duplicate') {
+    const copy = duplicateLayer(layers, id, {
+      id: createLayer(layer.type).id,
+      name: localize('Creator.Layers.CopyName', '{name} copy')
+        .replace('{name}', getLayerName(layer))
+        .slice(0, LAYER_NAME_MAX),
+    });
+    if (!copy) {
+      setCreatorStatus(
+        app,
+        localize('Creator.Layers.Full', 'A token can have up to {count} layers.').replace(
+          '{count}',
+          String(MAX_LAYERS),
+        ),
+        true,
+      );
+      return;
+    }
+    app._openLayerId = copy[index + 1].id;
+    setLayers(app, copy, { keepVariants: true });
+    return;
+  } else {
+    // Up and down follow the panel's stack, across the frame where the layer can draw there.
+    const moved = stepLayerInStack(layers, id, action === 'layer-up' ? -1 : 1);
+    if (!moved) return;
+    setLayers(app, moved);
+    return;
   }
   setLayers(app, layers);
+}
+
+/** The layer's own name, or its type when it has none. */
+function getLayerName(layer) {
+  return layer.name || localize(`Creator.Layers.Type.${layer.type}`, layer.type);
+}
+
+function renameLayer(app, id, value) {
+  const name = String(value ?? '')
+    .trim()
+    .slice(0, LAYER_NAME_MAX);
+  const layer = app.creatorOptions.layers.find((entry) => entry.id === id);
+  if (!layer || layer.name === name) return;
+  setLayers(
+    app,
+    app.creatorOptions.layers.map((entry) => (entry.id === id ? { ...entry, name } : entry)),
+    { keepVariants: true },
+  );
+}
+
+/**
+ * Arrow keys nudge the active picture on the Layers panel, Shift for bigger steps. A held key
+ * is one undo step.
+ */
+function nudgeActiveLayer(app, event) {
+  if (app.editTarget !== 'token' || getCreatorPanel(app) !== 'layers') return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  // Sliders, menus and text boxes keep their own arrow keys.
+  if (event.target?.closest?.('input, select, textarea, [contenteditable="true"]')) return false;
+  const layer = getSelectedLayer(app);
+  const offsets = layer?.enabled ? getImageLayerNudge(layer, event.key, event) : null;
+  if (!offsets) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) pushLayerHistory(app);
+  setLayerValues(app, layer.id, offsets);
+  saveCreatorDefaults(app.creatorOptions);
+  renderLayerList(app);
+  return true;
 }
 
 function updateLayerParam(app, input) {
@@ -2512,28 +2862,44 @@ function renderLayerList(app) {
   const list = root?.querySelector('[data-layer-list]');
   if (!list) return;
   const layers = app.creatorOptions.layers ?? [];
+  // Top first, as in an image editor, with the frame and the creature as fixed rows among them.
+  const rows = getLayerStackRows(layers);
   // As in Photoshop, one layer is always the active one while there are any: the top one by default.
   if (!layers.some((layer) => layer.id === app._openLayerId))
-    app._openLayerId = layers.at(-1)?.id ?? null;
+    app._openLayerId = rows.find((row) => row.kind === 'layer')?.layer.id ?? null;
   const selected = getSelectedLayer(app);
-  // Top layer first, as in an image editor.
-  list.innerHTML = [...layers]
-    .reverse()
-    .map((layer) =>
-      renderLayerRow(layer, layer.id === app._openLayerId, layer.id === app._maskLayerId),
+  list.innerHTML = rows
+    .map((row) =>
+      row.kind === 'layer'
+        ? renderLayerRow(
+            row.layer,
+            row.layer.id === app._openLayerId,
+            row.layer.id === app._maskLayerId,
+          )
+        : renderFixedLayerRow(row.kind, {
+            mask: row.kind === 'creature' && canUsePopOutTools(app),
+            painting: isPaintingCreatureMask(app),
+          }),
     )
     .join('');
   root.querySelector('[data-layer-empty]')?.toggleAttribute('hidden', layers.length > 0);
   syncLayerToolbar(app, selected);
   const props = root.querySelector('[data-layer-props]');
   if (props) {
-    const shown = selected ? layers.length - 1 - layers.indexOf(selected) : 0;
     props.innerHTML = selected
-      ? renderLayerProps(selected, shown, layers.length, selected.id === app._maskLayerId)
+      ? renderLayerProps(
+          selected,
+          {
+            up: Boolean(stepLayerInStack(layers, selected.id, -1)),
+            down: Boolean(stepLayerInStack(layers, selected.id, 1)),
+          },
+          selected.id === app._maskLayerId,
+        )
       : '';
     props.toggleAttribute('hidden', !selected);
   }
   drawLayerThumbs(app);
+  drawCreatureMaskThumb(app);
 }
 
 function getSelectedLayer(app) {
@@ -2548,11 +2914,12 @@ function syncLayerToolbar(app, layer = getSelectedLayer(app)) {
   toolbar.toggleAttribute('hidden', !layer);
   const blend = toolbar.querySelector('[data-layer-blend]');
   if (blend) {
-    const usable = Boolean(layer && getLayerFields(layer.type).blend);
+    const usable = Boolean(layer && !layer.locked && getLayerFields(layer.type).blend);
     blend.value = usable ? layer.blend : 'normal';
     blend.disabled = !usable;
   }
   const opacity = toolbar.querySelector('[data-layer-opacity]');
+  if (opacity) opacity.disabled = Boolean(layer?.locked);
   if (opacity && layer && globalThis.document?.activeElement !== opacity)
     opacity.value = String(Math.round(layer.opacity * 100));
 }
@@ -2575,7 +2942,8 @@ function setLayerValues(app, id, values) {
  */
 function renderLayerRow(layer, selected = false, painting = false) {
   const id = escapeAttribute(layer.id);
-  const name = localize(`Creator.Layers.Type.${layer.type}`, layer.type);
+  const name = getLayerName(layer);
+  const typeName = layer.name ? localize(`Creator.Layers.Type.${layer.type}`, layer.type) : '';
   const detail =
     layer.type === 'image'
       ? layer.path
@@ -2583,9 +2951,7 @@ function renderLayerRow(layer, selected = false, painting = false) {
         : localize('Creator.Layers.NoImage', 'No image chosen')
       : layer.type === 'pattern'
         ? localize(`Creator.Layers.Style.${layer.style}`, layer.style)
-        : layer.type === 'runes' && layer.place === 'front'
-          ? localize('Creator.Layers.Place.front', 'On the frame')
-          : '';
+        : '';
   const toggle = escapeAttribute(localize('Creator.Layers.Toggle', 'Show or hide'));
   const thumb =
     getLayerStage(layer) === 'creature'
@@ -2599,27 +2965,61 @@ function renderLayerRow(layer, selected = false, painting = false) {
     layer.blend && layer.blend !== 'normal'
       ? localize(`Creator.Layers.Blend.${layer.blend}`, layer.blend)
       : '';
-  return `<div class="pf2e-tokener-creator-layer${selected ? ' is-selected' : ''}${layer.enabled ? '' : ' is-hidden'}" data-layer-row="${id}" draggable="true">
+  const effect = getLayerZone(layer) === 'creature' ? ' is-effect' : '';
+  return `<div class="pf2e-tokener-creator-layer${selected ? ' is-selected' : ''}${layer.enabled ? '' : ' is-hidden'}${effect}" data-layer-row="${id}" draggable="true">
       <button type="button" class="pf2e-tokener-creator-icon-button pf2e-tokener-creator-layer-eye" data-creator-action="layer-toggle" data-layer-id="${id}" data-tooltip="${toggle}" aria-label="${toggle}" aria-pressed="${layer.enabled ? 'true' : 'false'}"><i class="fas ${layer.enabled ? 'fa-eye' : 'fa-eye-slash'}"></i></button>
       <button type="button" class="pf2e-tokener-creator-layer-title" data-creator-action="layer-open" data-layer-id="${id}" aria-pressed="${selected ? 'true' : 'false'}">
         ${thumb}${maskThumb}
         <span class="pf2e-tokener-creator-layer-text">
           <span class="pf2e-tokener-creator-layer-name">${escapeText(name)}</span>
-          ${detail || blend ? `<span class="pf2e-tokener-creator-layer-detail">${escapeText([detail, blend].filter(Boolean).join(' · '))}</span>` : ''}
+          ${typeName || detail || blend ? `<span class="pf2e-tokener-creator-layer-detail">${escapeText([typeName, detail, blend].filter(Boolean).join(' · '))}</span>` : ''}
         </span>
+        ${layer.locked ? `<i class="fas fa-lock pf2e-tokener-creator-layer-locked" data-tooltip="${escapeAttribute(localize('Creator.Layers.Locked', 'Locked'))}" aria-label="${escapeAttribute(localize('Creator.Layers.Locked', 'Locked'))}"></i>` : ''}
+      </button>
+    </div>`;
+}
+
+/**
+ * The frame or the creature: fixed rows in the stack that layers sit above or below. They do not
+ * move; clicking one opens its own panel.
+ */
+function renderFixedLayerRow(kind, { mask = false, painting = false } = {}) {
+  const frame = kind === 'frame';
+  const maskTip = escapeAttribute(
+    localize('Creator.Layers.CreatureMaskHint', 'Paint what pops out of the frame'),
+  );
+  const maskThumb = mask
+    ? `<canvas class="pf2e-tokener-creator-layer-thumb is-mask${painting ? ' is-painting' : ''}" data-creature-mask-thumb width="${LAYER_THUMB_SIZE}" height="${LAYER_THUMB_SIZE}" data-tooltip="${maskTip}" aria-label="${maskTip}" role="img"></canvas>`
+    : '';
+  const name = frame
+    ? localize('Creator.Layers.Fixed.frame', 'Frame')
+    : localize('Creator.Layers.Fixed.creature', 'Creature');
+  const tooltip = escapeAttribute(
+    frame
+      ? localize('Creator.Layers.Fixed.frameHint', 'Open the Frame settings')
+      : localize('Creator.Layers.Fixed.creatureHint', 'Open the Image settings'),
+  );
+  return `<div class="pf2e-tokener-creator-layer is-fixed" data-layer-row="${kind}">
+      <span class="pf2e-tokener-creator-layer-eye pf2e-tokener-creator-layer-lock" aria-hidden="true"><i class="fas fa-lock"></i></span>
+      <button type="button" class="pf2e-tokener-creator-layer-title" data-creator-action="layer-fixed-open" data-panel="${frame ? 'frame' : 'image'}" data-tooltip="${tooltip}" aria-label="${escapeAttribute(name)}">
+        <span class="pf2e-tokener-creator-layer-thumb is-icon" aria-hidden="true"><i class="fas ${frame ? 'fa-circle-dot' : 'fa-dragon'}"></i></span>${maskThumb}
+        <span class="pf2e-tokener-creator-layer-text"><span class="pf2e-tokener-creator-layer-name">${escapeText(name)}</span></span>
       </button>
     </div>`;
 }
 
 /** The active layer's settings, below the list (Photoshop's Properties panel). */
-function renderLayerProps(layer, shown, count, painting = false) {
+function renderLayerProps(layer, can = {}, painting = false) {
   const id = escapeAttribute(layer.id);
   const fields = getLayerFields(layer.type);
-  const name = localize(`Creator.Layers.Type.${layer.type}`, layer.type);
-  const iconButton = (action, icon, tooltip, disabled = false) => {
+  const typeName = localize(`Creator.Layers.Type.${layer.type}`, layer.type);
+  const locked = layer.locked;
+  const iconButton = (action, icon, tooltip, disabled = false, pressed = null) => {
     const text = escapeAttribute(tooltip);
-    return `<button type="button" class="pf2e-tokener-creator-icon-button" data-creator-action="${action}" data-layer-id="${id}" data-tooltip="${text}" aria-label="${text}"${disabled ? ' disabled' : ''}><i class="fas ${icon}"></i></button>`;
+    const state = pressed === null ? '' : ` aria-pressed="${pressed ? 'true' : 'false'}"`;
+    return `<button type="button" class="pf2e-tokener-creator-icon-button${pressed ? ' is-active' : ''}" data-creator-action="${action}" data-layer-id="${id}" data-tooltip="${text}" aria-label="${text}"${state}${disabled ? ' disabled' : ''}><i class="fas ${icon}"></i></button>`;
   };
+  const renameLabel = escapeAttribute(localize('Creator.Layers.Rename', 'Layer name'));
   const param = (key) => `data-layer-id="${id}" data-layer-param="${key}"`;
   const slider = (key, min, max, step, label) =>
     `<label class="pf2e-tokener-creator-slider"><span>${escapeText(label)}</span><span class="pf2e-tokener-creator-value">${formatLayerValue(key, layer[key])}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${layer[key]}" ${param(key)} /></label>`;
@@ -2644,7 +3044,11 @@ function renderLayerProps(layer, shown, count, painting = false) {
     imageRow,
     moveHint,
     fields.style ? pills('style', PATTERN_STYLES, 'Creator.Layers.Style') : '',
-    fields.place ? pills('place', getLayerPlaces(layer.type), 'Creator.Layers.Place') : '',
+    // Where a layer draws is where it sits in the stack; only a picture behind the creature has
+    // one more choice: whether its top also breaks out over the frame.
+    fields.path && getLayerZone(layer) === 'behind'
+      ? `<label class="pf2e-tokener-creator-check"><input type="checkbox" data-layer-id="${id}" data-layer-popout${layer.place === 'popout' ? ' checked' : ''} /><span class="pf2e-tokener-creator-checkbox" aria-hidden="true"></span><span>${escapeText(localize('Creator.Layers.PopOut', 'Pop out over the frame'))}</span></label>`
+      : '',
     layer.place === 'popout' && fields.path ? renderLayerMaskRow(layer, id, painting) : '',
     fields.color || fields.color2
       ? `<div class="pf2e-tokener-creator-colors">${fields.color ? swatch('color', localize('Creator.Layers.Field.color', 'Colour')) : ''}${fields.color2 ? swatch('color2', localize('Creator.Layers.Field.color2', 'Second colour')) : ''}</div>`
@@ -2680,14 +3084,19 @@ function renderLayerProps(layer, shown, count, painting = false) {
         )
       : '',
   ].join('');
+  const lockHint = locked
+    ? `<p class="pf2e-tokener-creator-hint">${escapeText(localize('Creator.Layers.LockedHint', 'Locked: unlock the layer to change it.'))}</p>`
+    : '';
   return `<div class="pf2e-tokener-creator-layer-props-head">
-      <span class="pf2e-tokener-creator-layer-props-title">${escapeText(name)}</span>
-      ${fields.seed ? iconButton('layer-reseed', 'fa-dice', localize('Creator.Layers.Reseed', 'New seed: a new look')) : ''}
-      ${iconButton('layer-up', 'fa-arrow-up', localize('Creator.Layers.Up', 'Move up'), shown === 0)}
-      ${iconButton('layer-down', 'fa-arrow-down', localize('Creator.Layers.Down', 'Move down'), shown === count - 1)}
-      ${iconButton('layer-remove', 'fa-trash', localize('Creator.Layers.Remove', 'Remove layer'))}
+      <input type="text" class="pf2e-tokener-creator-layer-props-title" data-layer-name data-layer-id="${id}" value="${escapeAttribute(layer.name)}" placeholder="${escapeAttribute(typeName)}" maxlength="${LAYER_NAME_MAX}" data-tooltip="${renameLabel}" aria-label="${renameLabel}" />
+      ${fields.seed ? iconButton('layer-reseed', 'fa-dice', localize('Creator.Layers.Reseed', 'New seed: a new look'), locked) : ''}
+      ${iconButton('layer-duplicate', 'fa-clone', localize('Creator.Layers.Duplicate', 'Duplicate layer'))}
+      ${iconButton('layer-lock', locked ? 'fa-lock' : 'fa-lock-open', locked ? localize('Creator.Layers.Unlock', 'Unlock layer') : localize('Creator.Layers.Lock', 'Lock layer'), false, locked)}
+      ${iconButton('layer-up', 'fa-arrow-up', localize('Creator.Layers.Up', 'Move up'), !can.up)}
+      ${iconButton('layer-down', 'fa-arrow-down', localize('Creator.Layers.Down', 'Move down'), !can.down)}
+      ${iconButton('layer-remove', 'fa-trash', localize('Creator.Layers.Remove', 'Remove layer'), locked)}
     </div>
-    <div class="pf2e-tokener-creator-layer-body">${body}</div>`;
+    ${lockHint}<fieldset class="pf2e-tokener-creator-layer-body"${locked ? ' disabled' : ''}>${body}</fieldset>`;
 }
 
 const LAYER_THUMB_SIZE = 64;
@@ -2742,19 +3151,37 @@ function drawLayerThumbs(app, onlyId = null) {
 }
 
 /**
+ * The creature row's mask thumbnail: what pops out of the frame, white on black, as the image
+ * layers show theirs. Before any painting it shows the automatic area.
+ */
+function drawCreatureMaskThumb(app) {
+  const thumb = getCreatorRoot(app)?.querySelector('[data-creature-mask-thumb]');
+  if (!thumb?.getContext) return;
+  const size = LAYER_THUMB_SIZE;
+  const context = thumb.getContext('2d');
+  context.fillStyle = '#000000';
+  context.fillRect(0, 0, size, size);
+  const mask = app.popOutMask;
+  if (!mask || !app.creatorOptions.popOut) {
+    if (!app.creatorOptions.popOut) return;
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, size, size * 0.4);
+    return;
+  }
+  const fit = size / Math.max(mask.width, mask.height);
+  const width = mask.width * fit;
+  const height = mask.height * fit;
+  context.drawImage(mask, (size - width) / 2, (size - height) / 2, width, height);
+}
+
+/**
  * Moves a layer in the stack to just above or below another, as the list shows it (top first):
  * dropping above a row puts the layer over it.
  */
 function moveLayerTo(app, id, targetId, below) {
   if (!id || id === targetId) return;
-  const layers = [...app.creatorOptions.layers];
-  const from = layers.findIndex((layer) => layer.id === id);
-  if (from < 0) return;
-  const [moved] = layers.splice(from, 1);
-  const target = layers.findIndex((layer) => layer.id === targetId);
-  if (target < 0) return;
-  layers.splice(below ? target : target + 1, 0, moved);
-  setLayers(app, layers, { keepVariants: true });
+  const moved = moveLayerInStack(app.creatorOptions.layers, id, targetId, below);
+  if (moved) setLayers(app, moved, { keepVariants: true });
 }
 
 /** Pop-out image layers: paint which parts break out, or go back to the automatic area. */
@@ -2913,6 +3340,95 @@ function isMovingFill(app) {
   return Boolean(app.fillMove) && isFillMovable(app);
 }
 
+/**
+ * What a drag on the preview does when it is not the plain art Move: shown over the preview, so
+ * the change is never silent. Returns the mode name, or null.
+ */
+function getCreatorMode(app) {
+  if (getMaskLayer(app)) return 'layer-mask';
+  if (isPaintingCreatureMask(app)) return 'creature-mask';
+  if (isMovingFill(app)) return 'fill';
+  if (getMoveLayer(app)) return 'layer-move';
+  return null;
+}
+
+function syncCreatorMode(app) {
+  const chip = getCreatorRoot(app)?.querySelector('[data-creator-mode]');
+  if (!chip) return;
+  const mode = getCreatorMode(app);
+  const key = mode ? `${mode}:${app._maskLayerId ?? app._openLayerId ?? ''}:${app.maskTool}` : '';
+  if (chip.dataset.mode === key) return;
+  chip.dataset.mode = key;
+  chip.toggleAttribute('hidden', !mode);
+  if (!mode) {
+    chip.replaceChildren();
+    return;
+  }
+  const text = {
+    'layer-mask': localize(
+      'Creator.Mode.LayerMask',
+      'Painting what pops out of the image layer. Right click erases.',
+    ),
+    'creature-mask':
+      app.maskTool === 'select'
+        ? localize(
+            'Creator.Mode.CreatureSelect',
+            'Click a part of the creature to pop it out; right click removes it.',
+          )
+        : localize(
+            'Creator.Mode.CreatureMask',
+            'Painting what pops out of the creature. Right click erases.',
+          ),
+    fill: localize('Creator.Mode.Fill', 'Dragging moves the background.'),
+    'layer-move': localize(
+      'Creator.Mode.LayerMove',
+      'Dragging the picture moves the image layer; corners resize it.',
+    ),
+  }[mode];
+  const done = mode === 'layer-move' ? '' : localize('Creator.Mode.Done', 'Done');
+  chip.innerHTML = `<span>${escapeText(text)}</span>${
+    done
+      ? `<button type="button" class="pf2e-tokener-creator-mode-done" data-creator-action="mode-done" data-tooltip="Esc">${escapeText(done)}</button>`
+      : ''
+  }`;
+}
+
+/** Esc and the chip's Done: stop painting a pop-out mask, or moving the background. */
+function leaveCreatorMode(app) {
+  if (getMaskLayer(app)) {
+    setMaskLayer(app, null);
+    return true;
+  }
+  if (isPaintingCreatureMask(app)) {
+    setMaskTool(app, null);
+    return true;
+  }
+  if (isMovingFill(app)) {
+    setFillMove(app, false);
+    renderCreatorPreview(app);
+    return true;
+  }
+  return false;
+}
+
+/** True while a pop-out brush paints the creature's own mask (not an image layer's). */
+function isPaintingCreatureMask(app) {
+  return !getMaskLayer(app) && isPopOutBrushTool(app.maskTool) && canMask(app);
+}
+
+/**
+ * The creature row's mask thumbnail, or a layer's: one click starts painting that mask with the
+ * pop-out brush, a second click (or Done, or Esc) stops. Only one mask is painted at a time.
+ */
+function toggleMaskPainting(app, target) {
+  if (target === 'creature') {
+    if (isPaintingCreatureMask(app)) setMaskTool(app, null);
+    else selectMaskTool(app, 'paint');
+    return;
+  }
+  setMaskLayer(app, app._maskLayerId === target ? null : target);
+}
+
 function setFillMove(app, active) {
   const on = Boolean(active) && isFillMovable(app);
   if (on && app.maskTool) setMaskTool(app, null);
@@ -3019,6 +3535,7 @@ function getMaskLayer(app) {
   const layer = app.creatorOptions.layers?.find((entry) => entry.id === id);
   if (
     layer?.enabled &&
+    !layer.locked &&
     layer.type === 'image' &&
     layer.place === 'popout' &&
     app.editTarget === 'token'
@@ -3032,14 +3549,20 @@ function setMaskLayer(app, id) {
   app._maskLayerId = id || null;
   if (getMaskLayer(app)) stopAnimationPlayback(app);
   if (app._pointer) app._pointer.mode = app._maskLayerId ? 'paint' : null;
+  syncMaskControls(app);
   syncBrushCursor(app);
   renderLayerList(app);
   renderCreatorPreview(app);
 }
 
-/** Left paints what pops out; right click, Alt or Shift erases. */
+/** The same gestures as the creature's pop-out brush: left paints, right click or Alt erases. */
 function getLayerMaskStrokeMode(event) {
-  return event.button === 2 || event.altKey || event.shiftKey ? 'erase' : 'paint';
+  return getStrokeMode({
+    tool: 'paint',
+    button: event.button,
+    shiftKey: event.shiftKey,
+    altKey: event.altKey,
+  });
 }
 
 /** Where a pop-out picture was last drawn in the preview, as fractions of the token's size. */
@@ -3130,18 +3653,8 @@ function paintLayerMask(app, from, to, mode) {
   const context = mask.getContext('2d');
   context.save();
   context.globalCompositeOperation = mode === 'erase' ? 'destination-out' : 'source-over';
-  context.strokeStyle = '#ffffff';
-  context.fillStyle = '#ffffff';
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.lineWidth = (app.brushSize / PREVIEW_SIZE / place.width) * mask.width;
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  context.lineTo(end.x, end.y);
-  context.stroke();
-  context.beginPath();
-  context.arc(end.x, end.y, context.lineWidth / 2, 0, Math.PI * 2);
-  context.fill();
+  const width = (app.brushSize / PREVIEW_SIZE / place.width) * mask.width;
+  strokeBrushSegment(context, start, end, width, app.brushHardness);
   context.restore();
   app._layerMaskDirty = true;
   renderCreatorPreview(app);
@@ -3159,7 +3672,7 @@ function getMoveLayer(app) {
   if (getMaskLayer(app) || isMovingFill(app)) return null;
   if (app.maskTool && app.maskTool !== 'move') return null;
   const layer = getSelectedLayer(app);
-  if (!layer?.enabled || layer.type !== 'image' || !layer.path) return null;
+  if (!layer?.enabled || layer.locked || layer.type !== 'image' || !layer.path) return null;
   const place = app._layerRects?.get(layer.id);
   if (!place?.width || !place.height) return null;
   return {
@@ -3311,7 +3824,7 @@ function resetLayerMask(app, id) {
  * that could break out is visible.
  */
 function drawLayerMaskOverlay(context, app, size) {
-  const layer = getMaskLayer(app);
+  const layer = getMaskLayer(app) ?? getShownMaskLayer(app);
   const place = layer ? app._layerRects?.get(layer.id) : null;
   const picture = layer ? getLayerImage(app, layer.path) : null;
   if (!place || !picture) return;
@@ -3943,6 +4456,7 @@ function renderCreatorPreview(app) {
   if (tokenMode && shouldShowMaskOverlay(app)) drawMaskOverlay(tokenContext, app, size);
   if (tokenMode) drawLayerMaskOverlay(tokenContext, app, size);
   if (tokenMode) drawLayerSelection(tokenContext, app, size);
+  syncCreatorMode(app);
   if (isAnimatedTarget(app)) drawEffectRegionOverlay(tokenContext, app, size);
 
   const viewport = getViewport(app, size);
@@ -4340,7 +4854,7 @@ function isAtTime(keyTime, keyT) {
 }
 
 function formatLoopPercent(t) {
-  return `${Math.round(t * 100)}%`;
+  return `${Number.isFinite(t) ? Math.round(t * 100) : 0}%`;
 }
 
 /** The primary (first) selected pin, which the keyframe controls edit. */
@@ -5852,17 +6366,64 @@ function canMask(app) {
 function shouldShowMaskOverlay(app) {
   if (isCleanupTool(app.maskTool) || app.maskTool === 'pin' || app.maskTool === 'region')
     return false;
-  return canMask(app) && Boolean(app.maskTool || app._pointer?.mode);
+  // Show mask keeps the overlay up on the Frame and Layers panels without a brush in hand.
+  const shown = app.showMask && ['frame', 'layers'].includes(getCreatorPanel(app));
+  return canMask(app) && Boolean(app.maskTool || app._pointer?.mode || shown);
+}
+
+/** The brush size matters for brush tools, and while a layer's pop-out mask is painted. */
+function isBrushSizeShown(app) {
+  return usesBrushSize(app.maskTool) || Boolean(getMaskLayer(app));
+}
+
+function isBrushHardnessShown(app) {
+  return usesBrushHardness(app.maskTool) || Boolean(getMaskLayer(app));
+}
+
+/** With Show mask on, the active pop-out picture on the Layers panel shows its mask too. */
+function getShownMaskLayer(app) {
+  if (!app.showMask || app.editTarget !== 'token' || getCreatorPanel(app) !== 'layers') return null;
+  const layer = getSelectedLayer(app);
+  return layer?.enabled && layer.type === 'image' && layer.place === 'popout' ? layer : null;
+}
+
+function toggleShowMask(app) {
+  app.showMask = !app.showMask;
+  syncMaskControls(app);
+  renderCreatorPreview(app);
+}
+
+/**
+ * One brush segment from `start` to `end`, with a round cap at the end. A soft brush (hardness
+ * under 1) draws a thinner core blurred outwards; the caller sets the composite operation.
+ */
+function strokeBrushSegment(context, start, end, width, hardness = 1) {
+  const { lineWidth, blur } = getSoftBrush(width, hardness);
+  context.strokeStyle = '#ffffff';
+  context.fillStyle = '#ffffff';
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.lineWidth = lineWidth;
+  if (blur > 0 && 'filter' in context) context.filter = `blur(${blur}px)`;
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+  context.beginPath();
+  context.arc(end.x, end.y, lineWidth / 2, 0, Math.PI * 2);
+  context.fill();
 }
 
 function setMaskTool(app, tool) {
   // The mask overlay and brushes map to the still art, so editing tools pause the preview loop.
   if (!canPlayWithTool(tool)) stopAnimationPlayback(app);
+  const wasPainting = isPaintingCreatureMask(app);
   app.maskTool = tool;
+  followToolPanel(app, tool);
   if (app._maskLayerId) {
     app._maskLayerId = null;
     renderLayerList(app);
-  }
+  } else if (wasPainting !== isPaintingCreatureMask(app)) renderLayerList(app);
   // Any tool, the art's own Move included, takes the preview's drags back from the background.
   app.fillMove = false;
   if (tool && !['pin', 'region', 'repaint'].includes(tool) && !isCleanupTool(tool))
@@ -5873,6 +6434,17 @@ function setMaskTool(app, tool) {
   syncPinRegionButton(app);
   syncBrushCursor(app);
   renderCreatorPreview(app);
+}
+
+/**
+ * A tool picked by its shortcut in a panel that does not show it opens the tool's own panel, so
+ * the active tool is always on the toolbar.
+ */
+function followToolPanel(app, tool) {
+  if (!tool || isToolInPanel(tool, getCreatorPanel(app))) return;
+  const available = getAvailablePanels(app.editTarget ?? 'token', { topDown: isTopDownEnabled() });
+  const home = getToolPanels(tool)?.find((panel) => available.includes(panel));
+  if (home) setCreatorPanel(app, home);
 }
 
 /** Selects a brush, turning on pop-out first so shortcuts work from any state. */
@@ -5948,8 +6520,14 @@ function snapshotLayer(app, layer, workspace = app.workspace, entry = null) {
       keep: cloneMask(workspace.cleanup.keep),
       remove: cloneMask(workspace.cleanup.remove),
     };
+  // Layer stacks are replaced, never changed in place, so keeping the array is a snapshot.
+  if (layer === 'layers')
+    return { layers: app.creatorOptions.layers, selected: app._openLayerId ?? null };
   return cloneMask(app.popOutMask);
 }
+
+/** Undo and redo for the Creator's edits: masks, touch-ups, regions and the layer stack. */
+export { undoMask as undoCreatorEdit, redoMask as redoCreatorEdit, setLayers as setCreatorLayers };
 
 function undoMask(app) {
   const history = app._maskHistory;
@@ -6001,6 +6579,18 @@ function restoreLayer(
   if (layer === 'cleanup') {
     workspace.cleanup = { keep: snapshot.keep, remove: snapshot.remove };
     workspace.cutout = composeCleanCutout(workspace);
+    syncMaskControls(app);
+    renderCreatorPreview(app);
+    return;
+  }
+  if (layer === 'layers') {
+    app.creatorOptions = normalizeTokenCreatorOptions({
+      ...app.creatorOptions,
+      layers: snapshot.layers,
+    });
+    app._openLayerId = snapshot.selected;
+    saveCreatorDefaults(app.creatorOptions);
+    syncLayerControls(app);
     syncMaskControls(app);
     renderCreatorPreview(app);
     return;
@@ -6181,7 +6771,9 @@ function syncMaskControls(app) {
     const action = button.dataset.creatorAction;
     if (tools.includes(action.replace('mask-', ''))) {
       // While the background is being moved, the art's own Move is not the active tool.
-      const active = action === `mask-${tool}` && !(action === 'mask-move' && isMovingFill(app));
+      const active =
+        action === `mask-${tool}` &&
+        !(action === 'mask-move' && (isMovingFill(app) || getMaskLayer(app)));
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
       button.classList.toggle('is-active', active);
     }
@@ -6190,6 +6782,14 @@ function syncMaskControls(app) {
     if (action === 'mask-undo') button.disabled = !app._maskHistory.undo.length;
     if (action === 'mask-redo') button.disabled = !app._maskHistory.redo.length;
   });
+  drawCreatureMaskThumb(app);
+  root.querySelector('[data-brush-size]')?.toggleAttribute('hidden', !isBrushSizeShown(app));
+  root
+    .querySelector('[data-brush-hardness]')
+    ?.toggleAttribute('hidden', !isBrushHardnessShown(app));
+  const showMask = root.querySelector('[data-creator-action="mask-show"]');
+  showMask?.classList.toggle('is-active', Boolean(app.showMask));
+  showMask?.setAttribute('aria-pressed', app.showMask ? 'true' : 'false');
   const fillMove = root.querySelector('[data-creator-action="fill-move"]');
   fillMove?.toggleAttribute('hidden', !isFillMovable(app));
   fillMove?.classList.toggle('is-active', isMovingFill(app));
@@ -6438,18 +7038,7 @@ function paintPopOutMask(app, from, to, mode = app.maskTool) {
     app.popOutMask.height,
   );
   context.globalCompositeOperation = mode === 'erase' ? 'destination-out' : 'source-over';
-  context.strokeStyle = '#ffffff';
-  context.fillStyle = '#ffffff';
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.lineWidth = app.brushSize * end.scale;
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  context.lineTo(end.x, end.y);
-  context.stroke();
-  context.beginPath();
-  context.arc(end.x, end.y, context.lineWidth / 2, 0, Math.PI * 2);
-  context.fill();
+  strokeBrushSegment(context, start, end, app.brushSize * end.scale, app.brushHardness);
   context.restore();
   app._maskVersion += 1;
   renderCreatorPreview(app);
@@ -8825,6 +9414,7 @@ function updateValueLabel(input) {
   if (input.name === 'zoom' || input.name === 'fillZoom')
     label.textContent = formatZoom(input.value);
   else if (input.name === 'brushSize') label.textContent = `${input.value}px`;
+  else if (input.name === 'brushHardness') label.textContent = `${input.value}%`;
   else if (input.name === 'breakoutRoom') label.textContent = `${input.value}%`;
   else label.textContent = input.value;
 }

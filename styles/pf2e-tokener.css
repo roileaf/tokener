@@ -2874,6 +2874,8 @@
 }
 
 .pf2e-tokener-creator-app [data-portrait-animate][hidden],
+.pf2e-tokener-creator-app [data-brush-size][hidden],
+.pf2e-tokener-creator-app [data-brush-hardness][hidden],
 .pf2e-tokener-creator-app [data-creator-action='mask-region'][hidden],
 .pf2e-tokener-creator-app .pf2e-tokener-creator-effects [hidden] {
   display: none !important;
@@ -2884,14 +2886,6 @@
   gap: 6px;
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.pf2e-tokener-creator-app .pf2e-tokener-creator-effects h5 {
-  margin: 0;
-  color: var(--color-text-light-6, #cfc6b8);
-  font-size: 11px;
-  font-weight: 700;
-  border: none;
 }
 
 .pf2e-tokener-creator-app .pf2e-tokener-creator-effects-add {
@@ -4495,4 +4489,412 @@
 
 .pf2e-tokener-creator-app .pf2e-tokener-creator-layer-props .pf2e-tokener-creator-layer-body {
   padding: 0;
+}
+
+/* What a drag on the preview does, when it is not the plain art Move. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-mode {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 150px);
+  padding: 5px 6px 5px 10px;
+  color: #fff;
+  background: rgba(20, 24, 30, 0.88);
+  border: 1px solid var(--tokener-accent);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-mode[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-mode-done {
+  flex: 0 0 auto;
+  width: auto;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px;
+  color: #fff;
+  background: var(--tokener-accent);
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Stack view: the frame and the creature are fixed rows that layers sit above or below. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-fixed {
+  cursor: default;
+  background: var(--tokener-fill);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-fixed .pf2e-tokener-creator-layer-name {
+  color: var(--tokener-muted, #9aa3ad);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-layer.is-fixed
+  .pf2e-tokener-creator-layer-thumb.is-icon {
+  background: transparent;
+  border-style: dashed;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  opacity: 0.5;
+}
+
+/* Effects change the creature itself, so they sit tucked under its row. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer.is-effect {
+  padding-left: 18px;
+}
+
+/* Mask thumbnails start painting that mask when clicked. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-thumb.is-mask {
+  cursor: pointer;
+}
+
+/* The toolbar offers only the open panel's tools; Move and undo stay in every panel. */
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='image']
+  [data-tool-panels]:not([data-tool-panels~='image']),
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='cutout']
+  [data-tool-panels]:not([data-tool-panels~='cutout']),
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='frame']
+  [data-tool-panels]:not([data-tool-panels~='frame']),
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='layers']
+  [data-tool-panels]:not([data-tool-panels~='layers']),
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='animate']
+  [data-tool-panels]:not([data-tool-panels~='animate']),
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='portrait']
+  [data-tool-panels]:not([data-tool-panels~='portrait']),
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator[data-panel='topdown']
+  [data-tool-panels]:not([data-tool-panels~='topdown']) {
+  display: none;
+}
+
+/* One save button: the main part repeats the last choice, the arrow opens every other choice. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save {
+  position: relative;
+  display: flex;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-actions .pf2e-tokener-creator-save-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-actions .pf2e-tokener-creator-save-toggle {
+  min-width: 0;
+  width: 28px;
+  padding: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.25);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-toggle i {
+  margin: 0;
+  font-size: 10px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  padding: 4px;
+  border: 1px solid var(--tokener-line, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: #222428;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-menu[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-item:hover,
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-item:focus-visible {
+  background: var(--tokener-fill, rgba(255, 255, 255, 0.06));
+  box-shadow: none;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-item.is-selected {
+  background: var(--tokener-accent-soft, rgba(91, 156, 245, 0.16));
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-item-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-save-item-hint {
+  color: var(--tokener-muted, #9ea2a9);
+  font-size: 11px;
+  white-space: normal;
+}
+
+/* Variants sit in the Layers panel, between the active layer's settings and the presets. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-variants-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--tokener-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-subhead .pf2e-tokener-creator-link {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layers .pf2e-tokener-creator-variants {
+  grid-template-columns: repeat(3, minmax(0, 72px));
+  justify-content: space-evenly;
+  gap: 10px;
+}
+
+/* Image sources: Browse leads on its own row, the other sources share the next one evenly. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-sources .pf2e-tokener-creator-button {
+  flex: 1 1 0;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-sources [data-creator-action='browse'] {
+  flex-basis: 100%;
+}
+
+/* Opening a saved project is not a source of art: it sits apart, under a rule. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-project-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+/* The active layer's name is edited in place: it reads as a title until it is focused. */
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-layer-props-head
+  input.pf2e-tokener-creator-layer-props-title {
+  height: 26px;
+  margin-right: 4px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-layer-props-head
+  input.pf2e-tokener-creator-layer-props-title:hover {
+  border-color: var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-layer-props-head
+  input.pf2e-tokener-creator-layer-props-title:focus {
+  border-color: var(--tokener-accent, #5b9dff);
+  background: rgba(0, 0, 0, 0.25);
+  outline: none;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-layer-props-head
+  input.pf2e-tokener-creator-layer-props-title::placeholder {
+  color: var(--tokener-text);
+  opacity: 1;
+}
+
+/* The settings sit in a fieldset so a locked layer disables them all at once. */
+.pf2e-tokener-creator-app fieldset.pf2e-tokener-creator-layer-body {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+.pf2e-tokener-creator-app fieldset.pf2e-tokener-creator-layer-body:disabled {
+  opacity: 0.5;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-locked {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-right: 4px;
+  color: var(--tokener-muted);
+  font-size: 10px;
+}
+
+/* Add layer: one column of groups, each type with a one-line description under its name. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu-group {
+  display: grid;
+  gap: 1px;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-layer-menu-group
+  + .pf2e-tokener-creator-layer-menu-group {
+  padding-top: 6px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu-heading {
+  padding: 0 7px 2px;
+  color: var(--tokener-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu button {
+  gap: 10px;
+  padding: 5px 7px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu-name {
+  font-size: 12px;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-layer-menu-hint {
+  overflow: hidden;
+  color: var(--tokener-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Animate: Motion, Timeline, Selected pin and Effects, each under a small heading and a rule. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-animate-group {
+  display: grid;
+  gap: 6px;
+}
+
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-animate-group
+  + .pf2e-tokener-creator-animate-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--tokener-line);
+}
+
+/* A short hint with the full explanation in its tooltip, marked by a small info icon. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-hint[data-tooltip] {
+  cursor: help;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-hint-more {
+  margin-left: 2px;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+/* Rail labels: the panel's name slides out beside its icon at once on hover or keyboard focus. */
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail {
+  overflow: visible;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button {
+  position: relative;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button .pf2e-tokener-creator-rail-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  z-index: 30;
+  display: block;
+  padding: 5px 9px;
+  color: var(--tokener-text);
+  background: #222428;
+  border: 1px solid var(--tokener-line-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+.pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button:hover .pf2e-tokener-creator-rail-label,
+.pf2e-tokener-creator-app
+  .pf2e-tokener-creator-rail-button:focus-visible
+  .pf2e-tokener-creator-rail-label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf2e-tokener-creator-app .pf2e-tokener-creator-rail-button .pf2e-tokener-creator-rail-label {
+    transition: none;
+  }
 }

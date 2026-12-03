@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Token Creator: undo and redo (Ctrl+Z / Ctrl+Shift+Z and the toolbar buttons) now cover layer edits: adding, removing, reordering, showing or hiding layers, slider drags, blend mode and opacity, moving or resizing an image layer on the preview, and pop-out mask strokes. A whole slider drag undoes in one step.
+- Token Creator: a small note at the bottom of the preview says when you are painting a layer's pop-out, moving the background, or moving a layer. Click **Done** or press Esc to leave that mode.
+
+- Token Creator: layers can be **renamed**: click the name above the active layer's settings (or double-click its row) and type; Enter keeps it, Esc goes back. The list shows the name with the layer type underneath.
+- Token Creator: **Duplicate layer** puts a copy just above the active layer, named "… copy".
+- Token Creator: **Lock layer** keeps a layer as it is: its settings, blend and opacity are greyed out, it cannot be moved or resized on the preview, its mask cannot be painted, it cannot be removed, and Variants leave it alone. A locked layer can still be shown, hidden, reordered and copied; the row shows a small lock.
+- Token Creator: a **Hardness** slider for the pop-out brush (the creature's and an image layer's): lower values give a soft edge, so what pops out fades into the art instead of ending on a hard line. It shows under Brush size while that brush is in use.
+- Token Creator: **Show mask** (the eye on the toolbar, or M) keeps the pop-out overlay up on the Frame and Layers panels without a brush in hand, for the creature and for the active pop-out picture.
+- Token Creator: the arrow keys nudge the active picture layer on the Layers panel, ten times further with Shift. A held key undoes in one step.
+
+### Changed
+
+- Token Creator: the layer list now shows the whole token as one stack, with **Frame** and **Creature** as fixed rows. Where a layer sits says where it draws: drag runes or a picture above the Frame row to put them on the frame, or below the Creature to put them behind it. The "Place" choice is gone; a picture behind the creature has a **Pop out over the frame** checkbox instead. Creature effects (shadow, outline, tint) sit under the Creature row, the up and down buttons step across the frame where a layer can go, and a drop only shows where the layer can draw. Click Frame or Creature to open their settings.
+- Token Creator: painting what pops out works the same way for the creature and for image layers. The Creature row shows its pop-out mask as a thumbnail, like a pop-out image layer does; click either thumbnail to paint that mask, and click it again, press **Done** or press Esc to stop. The note on the preview says which one you are painting, and the brush uses the same gestures for both: left paints, right click or Alt erases, Shift paints.
+- Token Creator: the toolbar over the preview only shows the open panel's tools. Move and undo are always there; the cut-out brush and fill sit with Remove background (and Top-down), the pop-out brush with Frame and Layers, pins and effect regions with Animate, and the background move with Image and Frame. Switching panels puts down a tool the new panel does not have, and a tool's shortcut (B, Q, P...) opens its panel.
+- Token Creator: one **save** button replaces the row of five. It saves to the token by default; the arrow beside it lists every choice (token, actor, portrait, token and actor, or the file only) with what each one changes, and the one you pick becomes the main button from then on.
+- Token Creator: layer **Variants** moved from under the preview into the Layers panel, between the active layer's settings and the presets, so rolling looks happens next to the layers they change.
+- Token Creator: the Image panel leads with **Browse files**, with Upload and the two portrait sources beside each other under it. "Use portrait" is now **Actor portrait** (loads the actor's portrait file) and "From portrait" is **Edited portrait** (uses the portrait you edited here), and **Open project** sits apart at the bottom.
+- Token Creator: the Animate panel is split into four headed groups: **Motion** (Auto animate, the motion presets, playback and loop length), **Timeline** (play, keyframes, easing and rotation), **Selected pin** (regions and lock) and **Effects**. The Effects heading now uses the same font as the rest of the panel.
+- Token Creator: the long hints in Frame and Top-down (painted ring picture, dynamic ring, pop-out mask, top-down token, Repaint) are now one short line each; hover the hint or its info icon for the full explanation.
+- Token Creator: hovering an icon on the panel rail (or reaching it with Tab) shows the panel's name beside it straight away, instead of after the tooltip delay.
+- Token Creator: the **Add layer** menu groups its nine layer types under Backgrounds, Magic and light, and Creature effects, with a one-line description under each.
+- Token Creator: the slider under the preview that sizes the art is now called **Art size**, so it is not mixed up with the preview zoom, and **Brush size** only shows while a brush is in use.
+
+### Fixed
+
+- Token Creator: Brush size stays visible while painting an image layer's pop-out mask.
+- Token Creator: the animation loop position no longer shows "NaN%" before the first frame.
+
 ## 3.3.0 - 2026-12-02
 
 ### Added

@@ -2703,3 +2703,57 @@ test('full URLs (The Forge, S3) are loaded as they are; only local paths get the
   }
   assert.equal(routeAssetPath('modules/rings/gold.webp'), 'modules/rings/gold.webp');
 });
+
+test('pop-out brush tools are the creature mask painters', async () => {
+  const { isPopOutBrushTool } = await import('../scripts/creator-shortcuts.js');
+  for (const tool of ['paint', 'erase', 'select']) assert.equal(isPopOutBrushTool(tool), true);
+  for (const tool of [null, 'cut', 'restore', 'wand', 'pin', 'region', 'repaint'])
+    assert.equal(isPopOutBrushTool(tool), false);
+});
+
+test('a softer mask brush draws a thinner core with a blur around it', async () => {
+  const { getSoftBrush } = await import('../scripts/creator-shortcuts.js');
+  assert.deepEqual(getSoftBrush(40, 1), { lineWidth: 40, blur: 0 });
+  assert.deepEqual(getSoftBrush(40, 0), { lineWidth: 20, blur: 5 });
+  assert.deepEqual(getSoftBrush(40, 0.5), { lineWidth: 30, blur: 2.5 });
+  // Out-of-range hardness is clamped; a missing one is hard.
+  assert.deepEqual(getSoftBrush(40, 7), { lineWidth: 40, blur: 0 });
+  assert.deepEqual(getSoftBrush(40, undefined), { lineWidth: 40, blur: 0 });
+});
+
+test('brush hardness applies to the pop-out mask brushes only', async () => {
+  const { usesBrushHardness } = await import('../scripts/creator-shortcuts.js');
+  for (const tool of ['paint', 'erase']) assert.equal(usesBrushHardness(tool), true);
+  for (const tool of [null, 'cut', 'restore', 'region', 'repaint', 'select', 'wand', 'pin'])
+    assert.equal(usesBrushHardness(tool), false);
+});
+
+test('M toggles showing the pop-out mask', async () => {
+  const { getMaskShortcut } = await import('../scripts/creator-shortcuts.js');
+  assert.equal(getMaskShortcut({ key: 'm' }), 'mask-show');
+  assert.equal(getMaskShortcut({ key: 'M', shiftKey: true }), 'mask-show');
+});
+
+test('the brush size slider shows only for tools that paint with a brush', async () => {
+  const { usesBrushSize } = await import('../scripts/creator-shortcuts.js');
+  for (const tool of ['paint', 'erase', 'cut', 'restore', 'region', 'repaint'])
+    assert.equal(usesBrushSize(tool), true);
+  for (const tool of [null, undefined, 'select', 'wand', 'pin'])
+    assert.equal(usesBrushSize(tool), false);
+});
+
+test('toolbar tools belong to the panels that use them', async () => {
+  const { getToolPanels, isToolInPanel } = await import('../scripts/creator-shortcuts.js');
+  assert.deepEqual(getToolPanels('cut'), ['cutout', 'topdown']);
+  assert.deepEqual(getToolPanels('restore'), ['cutout', 'topdown']);
+  assert.deepEqual(getToolPanels('erase'), ['frame', 'layers']);
+  assert.deepEqual(getToolPanels('pin'), ['animate']);
+  assert.deepEqual(getToolPanels('repaint'), ['topdown']);
+  assert.equal(getToolPanels(null), null);
+  for (const panel of ['image', 'cutout', 'frame', 'layers', 'animate', 'portrait', 'topdown'])
+    assert.equal(isToolInPanel(null, panel), true);
+  assert.equal(isToolInPanel('paint', 'layers'), true);
+  assert.equal(isToolInPanel('paint', 'animate'), false);
+  assert.equal(isToolInPanel('region', 'animate'), true);
+  assert.equal(isToolInPanel('wand', 'frame'), false);
+});

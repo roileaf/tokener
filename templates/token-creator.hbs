@@ -27,6 +27,8 @@
           <span>{{labels.dropHint}}</span>
         </div>
 
+        <div class='pf2e-tokener-creator-mode' data-creator-mode role='status' hidden></div>
+
         <div class='pf2e-tokener-creator-view-bar'>
           <button
             type='button'
@@ -59,16 +61,18 @@
           <button
             type='button'
             class='pf2e-tokener-creator-icon-button'
+            data-tool-panels='image frame'
             data-creator-action='fill-move'
             aria-pressed='false'
             data-tooltip='{{labels.fillMoveTooltip}}'
             aria-label='{{labels.fillMoveTooltip}}'
             hidden
           ><i class='fas fa-image'></i></button>
-          <span class='pf2e-tokener-creator-divider'></span>
+          <span class='pf2e-tokener-creator-divider' data-tool-panels='cutout topdown'></span>
           <button
             type='button'
             class='pf2e-tokener-creator-icon-button'
+            data-tool-panels='cutout topdown'
             data-creator-action='mask-cut'
             aria-pressed='false'
             data-tooltip='{{labels.cleanupCutTooltip}}'
@@ -76,6 +80,7 @@
           <button
             type='button'
             class='pf2e-tokener-creator-icon-button'
+            data-tool-panels='cutout topdown'
             data-creator-action='mask-wand'
             aria-pressed='false'
             data-tooltip='{{labels.cleanupWandTooltip}}'
@@ -84,15 +89,17 @@
             type='button'
             class='pf2e-tokener-creator-icon-button'
             data-top-down-only
+            data-tool-panels='topdown'
             data-creator-action='mask-repaint'
             aria-pressed='false'
             data-tooltip='{{labels.repaintTooltip}}'
           ><i class='fas fa-paintbrush'></i></button>
-          <span class='pf2e-tokener-creator-divider' data-pop-out-tools></span>
+          <span class='pf2e-tokener-creator-divider' data-pop-out-tools data-tool-panels='frame layers'></span>
           <button
             type='button'
             class='pf2e-tokener-creator-icon-button'
             data-pop-out-tools
+            data-tool-panels='frame layers'
             data-creator-action='mask-paint'
             aria-pressed='false'
             data-tooltip='{{labels.maskPaintTooltip}}'
@@ -102,17 +109,19 @@
               type='button'
               class='pf2e-tokener-creator-icon-button'
               data-pop-out-tools
+              data-tool-panels='frame layers'
               data-creator-action='mask-select'
               aria-pressed='false'
               data-tooltip='{{labels.maskSelectTooltip}}'
             ><i class='fas fa-hand-pointer'></i></button>
           {{/if}}
-          <span class='pf2e-tokener-creator-divider' data-hide-portrait></span>
+          <span class='pf2e-tokener-creator-divider' data-hide-portrait data-tool-panels='animate'></span>
           <button
             type='button'
             class='pf2e-tokener-creator-icon-button'
             data-hide-portrait
             data-animation-control
+            data-tool-panels='animate'
             data-creator-action='mask-pin'
             aria-pressed='false'
             data-tooltip='{{labels.pinTooltip}}'
@@ -122,6 +131,7 @@
             class='pf2e-tokener-creator-icon-button'
             data-hide-portrait
             data-animation-control
+            data-tool-panels='animate'
             data-creator-action='mask-region'
             aria-pressed='false'
             data-tooltip='{{labels.regionTooltip}}'
@@ -144,6 +154,16 @@
             type='button'
             class='pf2e-tokener-creator-icon-button'
             data-pop-out-tools
+            data-tool-panels='frame layers'
+            data-creator-action='mask-show'
+            aria-pressed='false'
+            data-tooltip='{{labels.maskShowTooltip}}'
+          ><i class='fas fa-eye'></i></button>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-icon-button'
+            data-pop-out-tools
+            data-tool-panels='frame layers'
             data-creator-action='mask-auto'
             data-tooltip='{{labels.maskAutoTooltip}}'
           ><i class='fas fa-wand-magic'></i></button>
@@ -151,6 +171,7 @@
             type='button'
             class='pf2e-tokener-creator-icon-button'
             data-pop-out-tools
+            data-tool-panels='frame layers'
             data-creator-action='mask-clear'
             data-tooltip='{{labels.maskClearTooltip}}'
           ><i class='fas fa-ban'></i></button>
@@ -159,7 +180,7 @@
 
       <div class='pf2e-tokener-creator-card'>
         <div class='pf2e-tokener-creator-sliders'>
-        <label class='pf2e-tokener-creator-slider'>
+        <label class='pf2e-tokener-creator-slider' data-tooltip='{{labels.artSizeTooltip}}'>
           <span>{{labels.zoom}}</span>
           <span class='pf2e-tokener-creator-value'>{{zoom.label}}</span>
           <input
@@ -171,10 +192,20 @@
             value='{{zoom.value}}'
           />
         </label>
-        <label class='pf2e-tokener-creator-slider'>
+        <label class='pf2e-tokener-creator-slider' data-brush-size {{#unless showBrushSize}}hidden{{/unless}}>
           <span>{{labels.brushSize}}</span>
           <span class='pf2e-tokener-creator-value'>{{brushSize}}px</span>
           <input type='range' name='brushSize' min='4' max='160' step='1' value='{{brushSize}}' />
+        </label>
+        <label
+          class='pf2e-tokener-creator-slider'
+          data-brush-hardness
+          data-tooltip='{{labels.brushHardnessTooltip}}'
+          {{#unless showBrushHardness}}hidden{{/unless}}
+        >
+          <span>{{labels.brushHardness}}</span>
+          <span class='pf2e-tokener-creator-value'>{{brushHardness}}%</span>
+          <input type='range' name='brushHardness' min='0' max='100' step='5' value='{{brushHardness}}' />
         </label>
         </div>
         <div class='pf2e-tokener-creator-compose' data-token-only>
@@ -203,18 +234,6 @@
         </details>
       </div>
 
-      <div class='pf2e-tokener-creator-card pf2e-tokener-creator-variants-card' data-token-only>
-        <div class='pf2e-tokener-creator-card-head'>
-          <h4>{{labels.layerVariants}}</h4>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-link'
-            data-creator-action='layers-variants'
-            data-tooltip='{{labels.layerVariantsTooltip}}'
-          ><i class='fas fa-shuffle'></i> {{labels.layerVariantsRoll}}</button>
-        </div>
-        <div class='pf2e-tokener-creator-variants' data-layer-variants hidden></div>
-      </div>
     </div>
 
     <div class='pf2e-tokener-creator-side'>
@@ -225,12 +244,10 @@
             class='pf2e-tokener-creator-rail-button'
             data-creator-action='panel'
             data-panel-button='{{value}}'
-            data-tooltip='{{label}}'
-            data-tooltip-direction='LEFT'
             aria-label='{{label}}'
           >
             <i class='fas {{icon}}' aria-hidden='true'></i>
-            <span>{{short}}</span>
+            <span class='pf2e-tokener-creator-rail-label' aria-hidden='true'>{{label}}</span>
           </button>
         {{/each}}
       </nav>
@@ -238,7 +255,7 @@
       {{#if topDown}}
         <section class='pf2e-tokener-creator-card' data-top-down-only data-panel-card='topdown'>
           <h4>{{labels.topDownHeading}}</h4>
-          <p class='pf2e-tokener-creator-hint'>{{labels.topDownHint}}</p>
+          <p class='pf2e-tokener-creator-hint' data-tooltip='{{labels.topDownHint}}'>{{labels.topDownHintShort}} <i class='fas fa-circle-info pf2e-tokener-creator-hint-more' aria-hidden='true'></i></p>
             <div class='pf2e-tokener-creator-topdown' data-stance='{{topDownStanceValue}}'>
               <div class='pf2e-tokener-creator-topdown-looks'>
                 <label for='{{id}}-top-down-looks' data-tooltip='{{labels.topDownLooksTooltip}}'>{{labels.topDownLooks}}</label>
@@ -365,14 +382,14 @@
                   ><i class='fas fa-eraser'></i></button>
                 </span>
               </div>
-              <p class='pf2e-tokener-creator-hint pf2e-tokener-creator-topdown-repaint'>{{labels.repaintHint}}</p>
+              <p class='pf2e-tokener-creator-hint pf2e-tokener-creator-topdown-repaint' data-tooltip='{{labels.repaintHint}}'>{{labels.repaintHintShort}} <i class='fas fa-circle-info pf2e-tokener-creator-hint-more' aria-hidden='true'></i></p>
             </div>
         </section>
       {{/if}}
       <section class='pf2e-tokener-creator-card' data-hide-top-down data-panel-card='image'>
         <h4>{{labels.source}}</h4>
-        <div class='pf2e-tokener-creator-row'>
-          <button type='button' class='pf2e-tokener-creator-button' data-creator-action='browse'>
+        <div class='pf2e-tokener-creator-row pf2e-tokener-creator-sources'>
+          <button type='button' class='pf2e-tokener-creator-button is-primary' data-creator-action='browse'>
             <i class='fas fa-folder-open'></i>
             {{labels.browse}}
           </button>
@@ -380,19 +397,15 @@
             <i class='fas fa-upload'></i>
             {{labels.upload}}
           </button>
-          <button type='button' class='pf2e-tokener-creator-button' data-creator-action='portrait'>
-            <i class='fas fa-user'></i>
-            {{labels.portrait}}
-          </button>
           <button
             type='button'
             class='pf2e-tokener-creator-button'
-            data-creator-action='open-project'
-            data-tooltip='{{labels.openProjectTooltip}}'
-          ><i class='fas fa-folder-tree'></i> {{labels.openProject}}</button>
+            data-creator-action='portrait'
+            data-tooltip='{{labels.portraitTooltip}}'
+          ><i class='fas fa-user'></i> {{labels.portrait}}</button>
           <button
             type='button'
-            class='pf2e-tokener-creator-button is-secondary'
+            class='pf2e-tokener-creator-button'
             data-token-only
             data-creator-action='token-from-portrait'
             data-tooltip='{{labels.fromPortraitTooltip}}'
@@ -415,6 +428,14 @@
           ><i class='fas fa-up-down'></i> {{labels.flipVertical}}</button>
         </div>
         <p class='pf2e-tokener-creator-hint' data-portrait-separate-only>{{labels.portraitSeparateHint}}</p>
+        <div class='pf2e-tokener-creator-row pf2e-tokener-creator-project-row'>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-button is-secondary'
+            data-creator-action='open-project'
+            data-tooltip='{{labels.openProjectTooltip}}'
+          ><i class='fas fa-folder-tree'></i> {{labels.openProject}}</button>
+        </div>
         <input type='file' name='upload' accept='image/*' hidden />
       </section>
 
@@ -579,7 +600,7 @@
           <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
           <span>{{labels.frameImageOver}}</span>
         </label>
-        <p class='pf2e-tokener-creator-hint' data-frame-style='image'>{{labels.frameImageHint}}</p>
+        <p class='pf2e-tokener-creator-hint' data-frame-style='image' data-tooltip='{{labels.frameImageHint}}'>{{labels.frameImageHintShort}} <i class='fas fa-circle-info pf2e-tokener-creator-hint-more' aria-hidden='true'></i></p>
 
         <div class='pf2e-tokener-creator-colors' data-frame-style='painted'>
           <label class='pf2e-tokener-creator-swatch'>
@@ -588,7 +609,7 @@
           </label>
         </div>
 
-        <p class='pf2e-tokener-creator-hint' data-frame-style='ring'>{{labels.ringHint}}</p>
+        <p class='pf2e-tokener-creator-hint' data-frame-style='ring' data-tooltip='{{labels.ringHint}}'>{{labels.ringHintShort}} <i class='fas fa-circle-info pf2e-tokener-creator-hint-more' aria-hidden='true'></i></p>
         <div class='pf2e-tokener-creator-colors' data-frame-style='ring'>
           <label class='pf2e-tokener-creator-check'>
             <input type='checkbox' name='ringColors' {{#if options.ringColors}}checked{{/if}} />
@@ -721,7 +742,7 @@
           <span class='pf2e-tokener-creator-checkbox' aria-hidden='true'></span>
           <span>{{labels.popOutShadow}}</span>
         </label>
-        <p class='pf2e-tokener-creator-hint' data-pop-out-tools>{{labels.maskHint}}</p>
+        <p class='pf2e-tokener-creator-hint' data-pop-out-tools data-tooltip='{{labels.maskHint}}'>{{labels.maskHintShort}} <i class='fas fa-circle-info pf2e-tokener-creator-hint-more' aria-hidden='true'></i></p>
           </div>
         </details>
       </section>
@@ -750,11 +771,19 @@
           ><i class='fas fa-plus'></i></button>
         </div>
         <div class='pf2e-tokener-creator-layer-menu' data-layer-menu hidden>
-          {{#each layerTypes}}
-            <button type='button' data-creator-action='layer-add' data-type='{{value}}'>
-              <i class='fas {{icon}}' aria-hidden='true'></i>
-              <span>{{label}}</span>
-            </button>
+          {{#each layerMenuGroups}}
+            <div class='pf2e-tokener-creator-layer-menu-group' role='group' aria-label='{{label}}'>
+              <span class='pf2e-tokener-creator-layer-menu-heading'>{{label}}</span>
+              {{#each types}}
+                <button type='button' data-creator-action='layer-add' data-type='{{value}}'>
+                  <i class='fas {{icon}}' aria-hidden='true'></i>
+                  <span class='pf2e-tokener-creator-layer-menu-text'>
+                    <span class='pf2e-tokener-creator-layer-menu-name'>{{label}}</span>
+                    {{#if hint}}<span class='pf2e-tokener-creator-layer-menu-hint'>{{hint}}</span>{{/if}}
+                  </span>
+                </button>
+              {{/each}}
+            </div>
           {{/each}}
         </div>
         <div class='pf2e-tokener-creator-layer-toolbar' data-layer-toolbar hidden>
@@ -772,6 +801,18 @@
         <div class='pf2e-tokener-creator-layer-list' data-layer-list></div>
         <p class='pf2e-tokener-creator-hint' data-layer-empty>{{labels.layersEmpty}}</p>
         <div class='pf2e-tokener-creator-layer-props' data-layer-props hidden></div>
+        <div class='pf2e-tokener-creator-variants-block'>
+          <div class='pf2e-tokener-creator-subhead'>
+            <span>{{labels.layerVariants}}</span>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-link'
+              data-creator-action='layers-variants'
+              data-tooltip='{{labels.layerVariantsTooltip}}'
+            ><i class='fas fa-shuffle'></i> {{labels.layerVariantsRoll}}</button>
+          </div>
+          <div class='pf2e-tokener-creator-variants' data-layer-variants hidden></div>
+        </div>
         <div class='pf2e-tokener-creator-preset-row'>
           <span class='pf2e-tokener-creator-preset-label'>{{labels.layerPresets}}</span>
           <select name='layerPreset' aria-label='{{labels.layerPresets}}' data-layer-presets></select>
@@ -810,154 +851,163 @@
         data-available='{{#if animation.available}}true{{else}}false{{/if}}'
       >
         <h4>{{labels.animateTitle}}</h4>
-        <div class='pf2e-tokener-creator-animate-transport'>
+        <div class='pf2e-tokener-creator-animate-group' data-animate-group='motion'>
+          <div class='pf2e-tokener-creator-subhead'><span>{{labels.animateGroupMotion}}</span></div>
           <button
             type='button'
-            class='pf2e-tokener-creator-icon-button'
+            class='pf2e-tokener-creator-button'
             data-animation-control
-            data-creator-action='animation-play'
-            aria-pressed='false'
-            aria-label='{{labels.animatePlay}}'
-            data-tooltip='{{labels.animatePlay}}'
-          ><i class='fas fa-play'></i></button>
-          <div class='pf2e-tokener-creator-timeline'>
-            <input
-              type='range'
-              name='animationTime'
-              min='0'
-              max='100'
-              step='0.1'
-              value='{{animation.timeValue}}'
-              data-animation-control
-            />
-            <div class='pf2e-tokener-creator-keyframes' data-animation-keyframes>
-              <span class='pf2e-tokener-creator-playhead' data-animation-playhead></span>
-            </div>
+            data-creator-action='animation-auto'
+            data-tooltip='{{labels.animateAutoTooltip}}'
+          ><i class='fas fa-wand-magic-sparkles'></i> {{labels.animateAuto}}</button>
+          <div class='pf2e-tokener-creator-animate-presets'>
+            {{#each animation.presets}}
+              <button
+                type='button'
+                class='pf2e-tokener-creator-button'
+                data-animation-control
+                data-creator-action='animation-preset'
+                data-preset='{{value}}'
+                aria-pressed='false'
+                data-tooltip='{{tooltip}}'
+                aria-label='{{tooltip}}'
+              ><i class='fas {{icon}}'></i> {{label}}</button>
+            {{/each}}
           </div>
-          <span class='pf2e-tokener-creator-value' data-animation-time>{{animation.time}}</span>
-        </div>
-        <div class='pf2e-tokener-creator-row'>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-button is-secondary'
-            data-animation-control
-            data-creator-action='keyframe-add'
-          ><i class='fas fa-plus'></i> {{labels.animateAddKeyframe}}</button>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-button is-secondary'
-            data-animation-control
-            data-creator-action='keyframe-remove'
-          ><i class='fas fa-minus'></i> {{labels.animateRemoveKeyframe}}</button>
-        </div>
-        <div class='pf2e-tokener-creator-row'>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-button is-secondary'
-            data-animation-control
-            data-creator-action='pin-region'
-            aria-pressed='false'
-            data-tooltip='{{labels.pinRegionTooltip}}'
-          ><i class='fas fa-object-group'></i> {{labels.pinRegion}}</button>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-button is-secondary'
-            data-animation-control
-            data-creator-action='pin-region-lasso'
-            aria-pressed='false'
-            data-tooltip='{{labels.pinRegionLassoTooltip}}'
-          ><i class='fas fa-draw-polygon'></i> {{labels.pinRegionLasso}}</button>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-button is-secondary'
-            data-animation-control
-            data-creator-action='pin-lock'
-            aria-pressed='false'
-            data-tooltip='{{labels.pinLockTooltip}}'
-          ><i class='fas fa-lock'></i> {{labels.pinLock}}</button>
-          <button
-            type='button'
-            class='pf2e-tokener-creator-button is-secondary'
-            data-animation-control
-            data-creator-action='pin-region-clear'
-            data-tooltip='{{labels.pinRegionClearTooltip}}'
-          ><i class='fas fa-thumbtack'></i> {{labels.pinRegionClear}}</button>
-        </div>
-        <div class='pf2e-tokener-creator-animate-keyframe'>
-          <label
-            class='pf2e-tokener-creator-slider pf2e-tokener-creator-animate-length'
-            data-tooltip='{{labels.animateEaseTooltip}}'
-          >
-            <span>{{labels.animateEase}}</span>
-            <select name='animationEase' data-animation-control data-keyframe-control>
-              {{#each animation.eases}}
-                <option value='{{value}}'>{{label}}</option>
+          <div class='pf2e-tokener-creator-segmented pf2e-tokener-creator-animate-mode'>
+            {{#each animation.modes}}
+              <label data-tooltip='{{tooltip}}'>
+                <input
+                  type='radio'
+                  name='animationMode'
+                  value='{{value}}'
+                  data-animation-control
+                  {{#if selected}}checked{{/if}}
+                />
+                <span>{{label}}</span>
+              </label>
+            {{/each}}
+          </div>
+          <label class='pf2e-tokener-creator-slider pf2e-tokener-creator-animate-length'>
+            <span>{{labels.animateLength}}</span>
+            <select name='animationDuration' data-animation-control>
+              {{#each animation.lengths}}
+                <option value='{{value}}' {{#if selected}}selected{{/if}}>{{label}}</option>
               {{/each}}
             </select>
           </label>
-          <label
-            class='pf2e-tokener-creator-slider'
-            data-tooltip='{{labels.animateRotationTooltip}}'
-          >
-            <span>{{labels.animateRotation}}</span>
-            <span class='pf2e-tokener-creator-value' data-animation-rotation>0°</span>
-            <input
-              type='range'
-              name='animationRotation'
-              min='-{{animation.rotationMax}}'
-              max='{{animation.rotationMax}}'
-              step='1'
-              value='0'
-              data-animation-control
-              data-keyframe-control
-            />
-          </label>
         </div>
-        <button
-          type='button'
-          class='pf2e-tokener-creator-button'
-          data-animation-control
-          data-creator-action='animation-auto'
-          data-tooltip='{{labels.animateAutoTooltip}}'
-        ><i class='fas fa-wand-magic-sparkles'></i> {{labels.animateAuto}}</button>
-        <div class='pf2e-tokener-creator-animate-presets'>
-          {{#each animation.presets}}
+        <div class='pf2e-tokener-creator-animate-group' data-animate-group='timeline'>
+          <div class='pf2e-tokener-creator-subhead'><span>{{labels.animateGroupTimeline}}</span></div>
+          <div class='pf2e-tokener-creator-animate-transport'>
             <button
               type='button'
-              class='pf2e-tokener-creator-button'
+              class='pf2e-tokener-creator-icon-button'
               data-animation-control
-              data-creator-action='animation-preset'
-              data-preset='{{value}}'
+              data-creator-action='animation-play'
               aria-pressed='false'
-              data-tooltip='{{tooltip}}'
-              aria-label='{{tooltip}}'
-            ><i class='fas {{icon}}'></i> {{label}}</button>
-          {{/each}}
-        </div>
-        <div class='pf2e-tokener-creator-segmented pf2e-tokener-creator-animate-mode'>
-          {{#each animation.modes}}
-            <label data-tooltip='{{tooltip}}'>
+              aria-label='{{labels.animatePlay}}'
+              data-tooltip='{{labels.animatePlay}}'
+            ><i class='fas fa-play'></i></button>
+            <div class='pf2e-tokener-creator-timeline'>
               <input
-                type='radio'
-                name='animationMode'
-                value='{{value}}'
+                type='range'
+                name='animationTime'
+                min='0'
+                max='100'
+                step='0.1'
+                value='{{animation.timeValue}}'
                 data-animation-control
-                {{#if selected}}checked{{/if}}
               />
-              <span>{{label}}</span>
+              <div class='pf2e-tokener-creator-keyframes' data-animation-keyframes>
+                <span class='pf2e-tokener-creator-playhead' data-animation-playhead></span>
+              </div>
+            </div>
+            <span class='pf2e-tokener-creator-value' data-animation-time>{{animation.time}}</span>
+          </div>
+          <div class='pf2e-tokener-creator-row'>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-button is-secondary'
+              data-animation-control
+              data-creator-action='keyframe-add'
+            ><i class='fas fa-plus'></i> {{labels.animateAddKeyframe}}</button>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-button is-secondary'
+              data-animation-control
+              data-creator-action='keyframe-remove'
+            ><i class='fas fa-minus'></i> {{labels.animateRemoveKeyframe}}</button>
+          </div>
+          <div class='pf2e-tokener-creator-animate-keyframe'>
+            <label
+              class='pf2e-tokener-creator-slider pf2e-tokener-creator-animate-length'
+              data-tooltip='{{labels.animateEaseTooltip}}'
+            >
+              <span>{{labels.animateEase}}</span>
+              <select name='animationEase' data-animation-control data-keyframe-control>
+                {{#each animation.eases}}
+                  <option value='{{value}}'>{{label}}</option>
+                {{/each}}
+              </select>
             </label>
-          {{/each}}
+            <label
+              class='pf2e-tokener-creator-slider'
+              data-tooltip='{{labels.animateRotationTooltip}}'
+            >
+              <span>{{labels.animateRotation}}</span>
+              <span class='pf2e-tokener-creator-value' data-animation-rotation>0°</span>
+              <input
+                type='range'
+                name='animationRotation'
+                min='-{{animation.rotationMax}}'
+                max='{{animation.rotationMax}}'
+                step='1'
+                value='0'
+                data-animation-control
+                data-keyframe-control
+              />
+            </label>
+          </div>
         </div>
-        <label class='pf2e-tokener-creator-slider pf2e-tokener-creator-animate-length'>
-          <span>{{labels.animateLength}}</span>
-          <select name='animationDuration' data-animation-control>
-            {{#each animation.lengths}}
-              <option value='{{value}}' {{#if selected}}selected{{/if}}>{{label}}</option>
-            {{/each}}
-          </select>
-        </label>
-        <div class='pf2e-tokener-creator-effects' data-effects>
-          <h5>{{labels.effectsTitle}}</h5>
+        <div class='pf2e-tokener-creator-animate-group' data-animate-group='pin'>
+          <div class='pf2e-tokener-creator-subhead'><span>{{labels.animateGroupPin}}</span></div>
+          <div class='pf2e-tokener-creator-row'>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-button is-secondary'
+              data-animation-control
+              data-creator-action='pin-region'
+              aria-pressed='false'
+              data-tooltip='{{labels.pinRegionTooltip}}'
+            ><i class='fas fa-object-group'></i> {{labels.pinRegion}}</button>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-button is-secondary'
+              data-animation-control
+              data-creator-action='pin-region-lasso'
+              aria-pressed='false'
+              data-tooltip='{{labels.pinRegionLassoTooltip}}'
+            ><i class='fas fa-draw-polygon'></i> {{labels.pinRegionLasso}}</button>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-button is-secondary'
+              data-animation-control
+              data-creator-action='pin-lock'
+              aria-pressed='false'
+              data-tooltip='{{labels.pinLockTooltip}}'
+            ><i class='fas fa-lock'></i> {{labels.pinLock}}</button>
+            <button
+              type='button'
+              class='pf2e-tokener-creator-button is-secondary'
+              data-animation-control
+              data-creator-action='pin-region-clear'
+              data-tooltip='{{labels.pinRegionClearTooltip}}'
+            ><i class='fas fa-thumbtack'></i> {{labels.pinRegionClear}}</button>
+          </div>
+        </div>
+        <div class='pf2e-tokener-creator-effects pf2e-tokener-creator-animate-group' data-effects>
+          <div class='pf2e-tokener-creator-subhead'><span>{{labels.effectsTitle}}</span></div>
           <div class='pf2e-tokener-creator-effects-add'>
             <select
               name='effectType'
@@ -1009,19 +1059,38 @@
           {{/each}}
         </select>
       </label>
-      <button type='button' class='pf2e-tokener-creator-button is-secondary' data-creator-action='save'>
-        <i class='fas fa-floppy-disk'></i>
-        {{labels.save}}
-      </button>
-      {{#each applyActions}}
+      <div class='pf2e-tokener-creator-save' data-save-group>
         <button
           type='button'
-          class='pf2e-tokener-creator-button'
-          data-creator-action='apply'
-          data-apply-action='{{action}}'
-          data-tooltip='{{tooltip}}'
-        >{{label}}</button>
-      {{/each}}
+          class='pf2e-tokener-creator-button is-primary pf2e-tokener-creator-save-main'
+          data-creator-action='save-main'
+          data-save-action='{{saveMenu.main.action}}'
+          data-tooltip='{{saveMenu.main.description}}'
+        ><i class='fas fa-floppy-disk'></i> <span data-save-label>{{saveMenu.main.label}}</span></button>
+        <button
+          type='button'
+          class='pf2e-tokener-creator-button is-primary pf2e-tokener-creator-save-toggle'
+          data-creator-action='save-menu'
+          aria-haspopup='menu'
+          aria-expanded='false'
+          aria-label='{{labels.saveMore}}'
+          data-tooltip='{{labels.saveMore}}'
+        ><i class='fas fa-chevron-up'></i></button>
+        <div class='pf2e-tokener-creator-save-menu' role='menu' data-save-menu hidden>
+          {{#each saveMenu.choices}}
+            <button
+              type='button'
+              role='menuitem'
+              class='pf2e-tokener-creator-save-item{{#if selected}} is-selected{{/if}}'
+              data-creator-action='save-choice'
+              data-save-action='{{action}}'
+            >
+              <span class='pf2e-tokener-creator-save-item-label'>{{label}}</span>
+              <span class='pf2e-tokener-creator-save-item-hint'>{{description}}</span>
+            </button>
+          {{/each}}
+        </div>
+      </div>
     </div>
   </footer>
 </section>
