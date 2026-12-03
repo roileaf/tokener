@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.1 - 2026-12-03
+
+### Changed
+
+- Token picker: clicking art chooses it and shows it in a bar under the results, with a bigger preview (click it to open the full preview), the scale sliders and one **Apply to token** button. The arrow next to it lists the other places to apply (actor, portrait, token and actor), and the button remembers your last choice. Double-click a card, or press Enter twice, to apply straight away; Esc closes the bar. Cards no longer expand inside the grid.
+- Token picker: **Create token** and **Revert last** now sit at the top of the sidebar. The thumbnail size slider, the image count and Rescan moved to a header above the results.
+
 ## 3.4.0 - 2026-12-03
 
 ### Added
