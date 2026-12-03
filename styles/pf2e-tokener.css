@@ -4898,3 +4898,290 @@
     transition: none;
   }
 }
+
+/* Token picker: Create and Revert lead the sidebar, view controls sit above the results, and the
+   chosen art's controls live in a detail bar under the grid. */
+.pf2e-tokener-app .pf2e-tokener-sidebar-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-sidebar-actions:empty {
+  display: none;
+}
+
+.pf2e-tokener-app .pf2e-tokener-sidebar-actions .pf2e-tokener-create-button {
+  height: 30px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pf2e-tokener-app .pf2e-tokener-sidebar-actions .pf2e-tokener-revert {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(604px, calc(100vh - 144px));
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head .pf2e-tokener-count {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head .pf2e-tokener-grid-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 170px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head .pf2e-tokener-grid-size label {
+  flex: none;
+  gap: 4px;
+  font-weight: 400;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head .pf2e-tokener-grid-size label [data-grid-size-value] {
+  display: none;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head .pf2e-tokener-grid-size-slider {
+  flex: 1;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results-head .pf2e-tokener-rescan-button {
+  height: 24px;
+  width: 24px;
+  min-width: 24px;
+  color: var(--color-text-light-6, #cfc6b8);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-results .pf2e-tokener-content {
+  flex: 1 1 auto;
+}
+
+.pf2e-tokener-app .pf2e-tokener-card.is-selected {
+  background: rgba(143, 185, 214, 0.2);
+  border-color: #8fb9d6;
+  box-shadow: inset 0 0 0 1px #8fb9d6;
+}
+
+.pf2e-tokener-app .pf2e-tokener-card.is-current.is-selected {
+  border-color: #d6b56d;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail {
+  flex: none;
+  padding: 8px;
+  background: rgba(14, 16, 19, 0.92);
+  border: 1px solid rgba(143, 185, 214, 0.45);
+  border-radius: 6px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail.is-applying {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-actions {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'preview text apply close'
+    'preview scales scales scales';
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-detail-preview {
+  grid-area: preview;
+  align-self: start;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-detail-preview:hover,
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-detail-preview:focus-visible {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: #8fb9d6;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail-name,
+.pf2e-tokener-app .pf2e-tokener-detail-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail-name {
+  color: var(--color-text-light-highlight, #f5f2e8);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail-source {
+  color: var(--color-text-light-6, #cfc6b8);
+  font-size: 11px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail-scales {
+  grid-area: scales;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-apply-split {
+  grid-area: apply;
+  position: relative;
+  display: flex;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-main {
+  height: 30px;
+  padding: 0 12px;
+  background: rgba(52, 111, 141, 0.95);
+  border-color: rgba(143, 185, 214, 0.7);
+  border-radius: 4px 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-main:only-child {
+  border-radius: 4px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-main:hover {
+  background: rgba(70, 136, 170, 0.98);
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-menu-toggle {
+  width: 26px;
+  height: 30px;
+  padding: 0;
+  background: rgba(52, 111, 141, 0.95);
+  border-color: rgba(143, 185, 214, 0.7);
+  border-left-color: rgba(0, 0, 0, 0.35);
+  border-radius: 0 4px 4px 0;
+}
+
+.pf2e-tokener-app .pf2e-tokener-apply-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  width: 260px;
+  padding: 4px;
+  background: #15181c;
+  border: 1px solid rgba(143, 185, 214, 0.45);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.pf2e-tokener-app .pf2e-tokener-apply-menu[hidden] {
+  display: none;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-choice {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 2px;
+  height: auto;
+  padding: 6px 8px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-choice:hover,
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-choice:focus-visible,
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-apply-choice.is-selected {
+  background: rgba(143, 185, 214, 0.16);
+}
+
+.pf2e-tokener-app .pf2e-tokener-apply-choice-label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pf2e-tokener-app .pf2e-tokener-apply-choice-hint {
+  color: var(--color-text-light-6, #cfc6b8);
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-detail-close {
+  grid-area: close;
+  align-self: start;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--color-text-light-6, #cfc6b8);
+  background: transparent;
+  border: 0;
+}
+
+.pf2e-tokener-app .pf2e-tokener-detail .pf2e-tokener-detail-close:hover {
+  color: var(--color-text-light-highlight, #f5f2e8);
+  background: rgba(255, 255, 255, 0.08);
+}

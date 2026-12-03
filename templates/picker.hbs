@@ -20,8 +20,6 @@
             aria-expanded='{{source.expanded}}'
           >{{source.label}}</button>
         </div>
-
-        <span class='pf2e-tokener-count'>{{count}}</span>
       </div>
 
       <div class='{{source.menuClassName}}'>
@@ -57,43 +55,39 @@
         {{/each}}
       </div>
 
-      <div class='pf2e-tokener-filter-row'>
+      <div class='pf2e-tokener-sidebar-actions'>
+        {{#if creator.available}}
           <button
-            class='{{favorites.className}}'
+            class='pf2e-tokener-create-button'
             type='button'
-            data-favorites-filter='toggle'
-            aria-pressed='{{favorites.ariaPressed}}'
-            data-tooltip='{{favorites.tooltip}}'
+            data-picker-action='create-token'
+            data-tooltip='{{creator.tooltip}}'
             data-tooltip-direction='UP'
-          >{{favorites.buttonLabel}}</button>
-          <button
-            class='pf2e-tokener-rescan-button'
-            type='button'
-            data-picker-action='rescan-index'
-            aria-label='{{rescan.label}}'
-            data-tooltip='{{rescan.tooltip}}'
-            data-tooltip-direction='UP'
-            {{#if rescan.disabled}}disabled{{/if}}
-          ><i class='fas fa-rotate{{#if loading}} fa-spin{{/if}}'></i></button>
+          ><i class='fas fa-wand-magic-sparkles'></i> {{creator.label}}</button>
+        {{/if}}
+        {{#if revert.available}}
+          <div class='pf2e-tokener-revert'>
+            <button
+              class='pf2e-tokener-revert-button'
+              type='button'
+              data-revert-action='last'
+              data-tooltip='{{revert.tooltip}}'
+              data-tooltip-direction='UP'
+            >{{revert.buttonLabel}}</button>
+            <div class='pf2e-tokener-revert-detail'>{{revert.detail}}</div>
+          </div>
+        {{/if}}
       </div>
 
-      <div class='pf2e-tokener-grid-size'>
-        <label>
-          <span>{{gridSize.label}}</span>
-          <span data-grid-size-value>{{gridSize.valueLabel}}</span>
-        </label>
-        <input
-          class='pf2e-tokener-grid-size-slider'
-          type='range'
-          min='{{gridSize.min}}'
-          max='{{gridSize.max}}'
-          step='{{gridSize.step}}'
-          value='{{gridSize.value}}'
-          data-grid-size-input
-          aria-label='{{gridSize.label}}'
-          data-tooltip='{{gridSize.tooltip}}'
+      <div class='pf2e-tokener-filter-row'>
+        <button
+          class='{{favorites.className}}'
+          type='button'
+          data-favorites-filter='toggle'
+          aria-pressed='{{favorites.ariaPressed}}'
+          data-tooltip='{{favorites.tooltip}}'
           data-tooltip-direction='UP'
-        />
+        >{{favorites.buttonLabel}}</button>
       </div>
 
       <div class='pf2e-tokener-filter-panel pf2e-tokener-tag-filter {{tags.className}}'>
@@ -177,144 +171,207 @@
           {{/each}}
         </div>
       </div>
-
-      {{#if creator.available}}
-        <button
-          class='pf2e-tokener-create-button'
-          type='button'
-          data-picker-action='create-token'
-          data-tooltip='{{creator.tooltip}}'
-          data-tooltip-direction='UP'
-        ><i class='fas fa-wand-magic-sparkles'></i> {{creator.label}}</button>
-      {{/if}}
-
-      {{#if revert.available}}
-        <div class='pf2e-tokener-revert'>
-          <button
-            class='pf2e-tokener-revert-button'
-            type='button'
-            data-revert-action='last'
-            data-tooltip='{{revert.tooltip}}'
-            data-tooltip-direction='UP'
-          >{{revert.buttonLabel}}</button>
-          <div class='pf2e-tokener-revert-detail'>{{revert.detail}}</div>
-        </div>
-      {{/if}}
     </aside>
 
-    <div class='pf2e-tokener-content'>
-      {{#if hasResults}}
-        {{#each sections}}
-          <section class='pf2e-tokener-section'>
-            <h4>{{title}}</h4>
-            <div class='pf2e-tokener-grid'>
-              {{#each candidates}}
-                <article class='{{className}}' tabindex='{{tabIndex}}' data-candidate-id='{{viewId}}'>
-                  <button
-                    class='{{favoriteClassName}}'
-                    type='button'
-                    data-favorite-candidate-id='{{viewId}}'
-                    aria-pressed='{{favoriteAriaPressed}}'
-                    data-tooltip='{{favoriteTooltip}}'
-                    data-tooltip-direction='UP'
-                  >
-                    <i class='{{favoriteIconClass}}' aria-hidden='true'></i>
-                  </button>
-                  {{#if imageTagsEditable}}
+    <div class='pf2e-tokener-results'>
+      <div class='pf2e-tokener-results-head'>
+        <span class='pf2e-tokener-count'>{{countLabel}}</span>
+        <div class='pf2e-tokener-grid-size'>
+          <label>
+            <span>{{gridSize.label}}</span>
+            <span data-grid-size-value>{{gridSize.valueLabel}}</span>
+          </label>
+          <input
+            class='pf2e-tokener-grid-size-slider'
+            type='range'
+            min='{{gridSize.min}}'
+            max='{{gridSize.max}}'
+            step='{{gridSize.step}}'
+            value='{{gridSize.value}}'
+            data-grid-size-input
+            aria-label='{{gridSize.label}}'
+            data-tooltip='{{gridSize.tooltip}}'
+            data-tooltip-direction='UP'
+          />
+        </div>
+        <button
+          class='pf2e-tokener-rescan-button'
+          type='button'
+          data-picker-action='rescan-index'
+          aria-label='{{rescan.label}}'
+          data-tooltip='{{rescan.tooltip}}'
+          data-tooltip-direction='UP'
+          {{#if rescan.disabled}}disabled{{/if}}
+        ><i class='fas fa-rotate{{#if loading}} fa-spin{{/if}}'></i></button>
+      </div>
+
+      <div class='pf2e-tokener-content'>
+        {{#if hasResults}}
+          {{#each sections}}
+            <section class='pf2e-tokener-section'>
+              <h4>{{title}}</h4>
+              <div class='pf2e-tokener-grid'>
+                {{#each candidates}}
+                  <article class='{{className}}' tabindex='{{tabIndex}}' data-candidate-id='{{viewId}}'>
                     <button
-                      class='pf2e-tokener-custom-image-tags-button'
+                      class='{{favoriteClassName}}'
                       type='button'
-                      data-custom-image-tags-candidate-id='{{viewId}}'
-                      data-tooltip='{{imageTagsTooltip}}'
+                      data-favorite-candidate-id='{{viewId}}'
+                      aria-pressed='{{favoriteAriaPressed}}'
+                      data-tooltip='{{favoriteTooltip}}'
                       data-tooltip-direction='UP'
                     >
-                      <i class='fas fa-tags' aria-hidden='true'></i>
+                      <i class='{{favoriteIconClass}}' aria-hidden='true'></i>
                     </button>
-                  {{/if}}
-                  {{#if previewSrc}}
-                    <img
-                      loading='lazy'
-                      src='{{previewSrc}}'
-                      data-preview-src='{{previewSrc}}'
-                      alt=''
-                    />
-                  {{/if}}
-                  <div class='pf2e-tokener-badge'>{{currentLabel}}</div>
-                  <div
-                    class='pf2e-tokener-label'
-                    data-tooltip='{{cardTooltip}}'
-                    data-tooltip-direction='UP'
-                  >{{label}}</div>
+                    {{#if imageTagsEditable}}
+                      <button
+                        class='pf2e-tokener-custom-image-tags-button'
+                        type='button'
+                        data-custom-image-tags-candidate-id='{{viewId}}'
+                        data-tooltip='{{imageTagsTooltip}}'
+                        data-tooltip-direction='UP'
+                      >
+                        <i class='fas fa-tags' aria-hidden='true'></i>
+                      </button>
+                    {{/if}}
+                    {{#if previewSrc}}
+                      <img
+                        loading='lazy'
+                        src='{{previewSrc}}'
+                        data-preview-src='{{previewSrc}}'
+                        alt=''
+                      />
+                    {{/if}}
+                    <div class='pf2e-tokener-badge'>{{currentLabel}}</div>
+                    <div
+                      class='pf2e-tokener-label'
+                      data-tooltip='{{cardTooltip}}'
+                      data-tooltip-direction='UP'
+                    >{{label}}</div>
 
-                  {{#if hasMatchedTags}}
-                    <div class='pf2e-tokener-tags'>
-                      {{#each matchedTags}}
-                        <span
-                          class='pf2e-tokener-tag'
-                          data-tooltip='{{group}}: {{value}}'
-                          data-tooltip-direction='UP'
-                        >{{value}}</span>
-                      {{/each}}
-                    </div>
-                  {{/if}}
-
-                  {{#if hasActions}}
-                    <div class='pf2e-tokener-actions'>
-                      {{#if hasScaleControls}}
-                        {{#each scaleControls}}
-                          <div class='pf2e-tokener-scale-control' data-scale-control='{{target}}'>
-                            <label>{{label}}</label>
-                            <span
-                              class='pf2e-tokener-scale-value'
-                              data-scale-value='{{target}}'
-                            >{{valueLabel}}</span>
-                            <button
-                              class='pf2e-tokener-scale-reset'
-                              type='button'
-                              data-scale-reset='{{target}}'
-                              aria-label='{{resetLabel}}'
-                            >
-                              <i class='fas fa-undo' aria-hidden='true'></i>
-                            </button>
-                            <input
-                              class='pf2e-tokener-scale-slider'
-                              type='range'
-                              min='{{min}}'
-                              max='{{max}}'
-                              step='{{step}}'
-                              value='{{value}}'
-                              data-scale-default='{{value}}'
-                              data-scale-target='{{target}}'
-                              aria-label='{{tooltip}}'
-                            />
-                          </div>
+                    {{#if hasMatchedTags}}
+                      <div class='pf2e-tokener-tags'>
+                        {{#each matchedTags}}
+                          <span
+                            class='pf2e-tokener-tag'
+                            data-tooltip='{{group}}: {{value}}'
+                            data-tooltip-direction='UP'
+                          >{{value}}</span>
                         {{/each}}
-                      {{/if}}
-                      {{#each actions}}
+                      </div>
+                    {{/if}}
+
+                    {{#if hasActions}}
+                      <div class='pf2e-tokener-actions'>
                         <button
+                          class='pf2e-tokener-detail-preview'
                           type='button'
-                          data-apply-action='{{action}}'
-                          data-tooltip='{{tooltip}}'
+                          data-detail-preview
+                          aria-label='{{previewLabel}}'
+                          data-tooltip='{{previewLabel}}'
                           data-tooltip-direction='UP'
-                        >{{label}}</button>
-                      {{/each}}
-                    </div>
-                  {{/if}}
-                </article>
-              {{/each}}
-            </div>
-          </section>
-        {{/each}}
-        {{#if paging.hasMore}}
-          <button
-            class='pf2e-tokener-show-more'
-            type='button'
-            data-results-action='more'
-          >{{paging.showMoreLabel}}</button>
+                        >
+                          {{#if previewSrc}}<img loading='lazy' src='{{previewSrc}}' alt='' />{{/if}}
+                        </button>
+                        <div class='pf2e-tokener-detail-text'>
+                          <span class='pf2e-tokener-detail-name'>{{label}}</span>
+                          <span class='pf2e-tokener-detail-source'>{{moduleTitle}}</span>
+                        </div>
+                        {{#if hasScaleControls}}
+                          <div class='pf2e-tokener-detail-scales'>
+                          {{#each scaleControls}}
+                            <div class='pf2e-tokener-scale-control' data-scale-control='{{target}}'>
+                              <label>{{label}}</label>
+                              <span
+                                class='pf2e-tokener-scale-value'
+                                data-scale-value='{{target}}'
+                              >{{valueLabel}}</span>
+                              <button
+                                class='pf2e-tokener-scale-reset'
+                                type='button'
+                                data-scale-reset='{{target}}'
+                                aria-label='{{resetLabel}}'
+                              >
+                                <i class='fas fa-undo' aria-hidden='true'></i>
+                              </button>
+                              <input
+                                class='pf2e-tokener-scale-slider'
+                                type='range'
+                                min='{{min}}'
+                                max='{{max}}'
+                                step='{{step}}'
+                                value='{{value}}'
+                                data-scale-default='{{value}}'
+                                data-scale-target='{{target}}'
+                                aria-label='{{tooltip}}'
+                              />
+                            </div>
+                          {{/each}}
+                          </div>
+                        {{/if}}
+                        <div class='pf2e-tokener-apply-split' data-apply-split>
+                          <button
+                            class='pf2e-tokener-apply-main'
+                            type='button'
+                            data-apply-action='{{apply.main.action}}'
+                            data-tooltip='{{apply.main.tooltip}}'
+                            data-tooltip-direction='UP'
+                          >{{apply.main.label}}</button>
+                          {{#if apply.hasMenu}}
+                            <button
+                              class='pf2e-tokener-apply-menu-toggle'
+                              type='button'
+                              data-apply-menu
+                              aria-haspopup='menu'
+                              aria-expanded='false'
+                              aria-label='{{apply.menuLabel}}'
+                              data-tooltip='{{apply.menuLabel}}'
+                              data-tooltip-direction='UP'
+                            ><i class='fas fa-caret-up' aria-hidden='true'></i></button>
+                            <div class='pf2e-tokener-apply-menu' role='menu' data-apply-choices hidden>
+                              {{#each apply.choices}}
+                                <button
+                                  class='pf2e-tokener-apply-choice{{#if selected}} is-selected{{/if}}'
+                                  type='button'
+                                  role='menuitem'
+                                  data-apply-action='{{action}}'
+                                  data-apply-remember
+                                >
+                                  <span class='pf2e-tokener-apply-choice-label'>{{label}}</span>
+                                  <span class='pf2e-tokener-apply-choice-hint'>{{tooltip}}</span>
+                                </button>
+                              {{/each}}
+                            </div>
+                          {{/if}}
+                        </div>
+                        <button
+                          class='pf2e-tokener-detail-close'
+                          type='button'
+                          data-detail-close
+                          aria-label='{{closeLabel}}'
+                          data-tooltip='{{closeLabel}}'
+                          data-tooltip-direction='UP'
+                        ><i class='fas fa-xmark' aria-hidden='true'></i></button>
+                      </div>
+                    {{/if}}
+                  </article>
+                {{/each}}
+              </div>
+            </section>
+          {{/each}}
+          {{#if paging.hasMore}}
+            <button
+              class='pf2e-tokener-show-more'
+              type='button'
+              data-results-action='more'
+            >{{paging.showMoreLabel}}</button>
+          {{/if}}
+        {{else}}
+          <div class='pf2e-tokener-state{{#if loading}} is-loading{{/if}}'>{{#if loading}}<i class='fas fa-spinner fa-spin'></i> {{/if}}{{emptyMessage}}</div>
         {{/if}}
-      {{else}}
-        <div class='pf2e-tokener-state{{#if loading}} is-loading{{/if}}'>{{#if loading}}<i class='fas fa-spinner fa-spin'></i> {{/if}}{{emptyMessage}}</div>
-      {{/if}}
+      </div>
+
+      <div class='pf2e-tokener-detail' data-picker-detail hidden></div>
     </div>
   </div>
 </section>

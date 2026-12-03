@@ -5,6 +5,7 @@ export const TOKEN_HUD_BUTTON_SETTING_KEY = 'showTokenHudButton';
 export const CUSTOM_FOLDERS_SETTING_KEY = 'customFolders';
 export const IMAGE_TAGS_SETTING_KEY = 'imageTags';
 export const PICKER_GRID_SIZE_SETTING_KEY = 'pickerGridSize';
+export const PICKER_APPLY_SETTING_KEY = 'pickerApplyTarget';
 export const TOKEN_FOLDER_ROOTS = ['resources/tokens', 'assets/tokens', 'tokens'];
 export const PORTRAIT_FOLDER_ROOTS = [
   'resources/art',

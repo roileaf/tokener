@@ -4,6 +4,7 @@ import { registerCustomFolderSettings } from './custom-folders.js';
 import { registerFavoriteSettings } from './favorites.js';
 import { installApi, warmIndexInBackground } from './foundry-index.js';
 import { registerPickerGridSizeSetting } from './grid-size.js';
+import { registerPickerApplySetting } from './picker-apply.js';
 import { renderTokenHud, updateOpenPanelsCanvasZoom } from './hud.js';
 import {
   registerLookRedraw,
@@ -186,6 +187,7 @@ function registerFoundryIntegration() {
     registerCustomFolderSettings();
     registerImageTagSettings();
     registerPickerGridSizeSetting();
+    registerPickerApplySetting();
     registerPermissionSettings();
     registerTokenCreatorSettings();
   });

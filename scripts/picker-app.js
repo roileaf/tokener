@@ -48,6 +48,11 @@ import {
   setImageTagOverrides,
 } from './image-tags.js';
 import { shouldRestrictTokenerToSelectedToken } from './permissions.js';
+import {
+  getPickerApplyChoice,
+  preparePickerApplyView,
+  setPickerApplyChoice,
+} from './picker-apply.js';
 import { openImagePreview } from './preview.js';
 import {
   filterCandidatesBySources,
@@ -69,6 +74,9 @@ import {
 } from './utils.js';
 
 const PICKER_TEMPLATE = 'modules/pf2e-tokener/templates/picker.hbs';
+// The chosen art's controls live on its card until it is chosen, then move into the detail bar;
+// both carry the candidate id, so the scale and apply handlers work from either.
+const CANDIDATE_HOST = '.pf2e-tokener-card, .pf2e-tokener-detail';
 const SCALE_MIN = 0.25;
 const SCALE_MAX = 3;
 const SCALE_STEP = 0.05;
@@ -167,6 +175,8 @@ export function getTokenPickerApplicationClass(
       this.selectedExcludedTagIds = new Set();
       this.favoritesOnly = false;
       this.gridSize = getPickerGridSize();
+      this.applyChoice = getPickerApplyChoice();
+      this._selectedKey = null;
       this.resultLimit = DEFAULT_LIMIT;
       this._candidateMap = new Map();
       this._pendingScalePreview = null;
@@ -238,6 +248,7 @@ async function preparePickerContext(app) {
 
   return {
     count: candidatePool.countLabel,
+    countLabel: formatResultCount(candidatePool),
     emptyMessage: localize('HUD.NoTokenArt', 'No token art found.'),
     hasResults: candidatePool.candidates.length > 0,
     paging: preparePagingView(candidatePool),
@@ -261,6 +272,7 @@ function prepareLoadingPickerContext(app) {
   const favoriteIds = getFavoriteIds();
   return {
     count: '',
+    countLabel: '',
     emptyMessage: localize('HUD.IndexLoading', 'Finding token art…'),
     hasResults: false,
     paging: preparePagingView({ hasMore: false }),
@@ -276,6 +288,16 @@ function prepareLoadingPickerContext(app) {
     source: prepareSourceFilterView([], app),
     tags: prepareTagFilterView([], app),
   };
+}
+
+function formatResultCount({ shown = 0, total = 0 } = {}) {
+  if (shown < total) {
+    return localize('HUD.ResultCountPartial', '{shown} of {total} images')
+      .replace('{shown}', String(shown))
+      .replace('{total}', String(total));
+  }
+  if (total === 1) return localize('HUD.ResultCountOne', '1 image');
+  return localize('HUD.ResultCount', '{count} images').replace('{count}', String(total));
 }
 
 function prepareRescanView(loading) {
@@ -386,12 +408,14 @@ function activatePickerListeners(app, html) {
     root.addEventListener?.('input', (event) => handlePickerInput(app, event));
     root.addEventListener?.('click', (event) => void handlePickerClick(app, event));
     root.addEventListener?.('contextmenu', (event) => handlePickerContextMenu(app, event));
-    root.addEventListener?.('keydown', (event) => handlePickerKeyDown(event));
+    root.addEventListener?.('dblclick', (event) => void handlePickerDoubleClick(app, event));
+    root.addEventListener?.('keydown', (event) => void handlePickerKeyDown(app, event));
     root.addEventListener?.('error', (event) => handlePickerImageError(app, event), true);
   }
 
   restorePickerFocus(app, root);
   restorePickerScroll(app, root);
+  restorePickerSelection(app, root);
 }
 
 function isPickerRootBound(root) {
@@ -439,6 +463,29 @@ function handlePickerInput(app, event) {
 
 async function handlePickerClick(app, event) {
   const target = event.target;
+  if (!closestTarget(target, '[data-apply-split]')) closeApplyMenus(target);
+
+  const applyMenuToggle = closestTarget(target, '[data-apply-menu]');
+  if (applyMenuToggle) {
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    toggleApplyMenu(applyMenuToggle);
+    return;
+  }
+
+  if (closestTarget(target, '[data-detail-close]')) {
+    event.preventDefault?.();
+    closeCardDetail(app, target, { focusCard: true });
+    return;
+  }
+
+  if (closestTarget(target, '[data-detail-preview]')) {
+    event.preventDefault?.();
+    const host = closestTarget(target, CANDIDATE_HOST);
+    const candidate = app._candidateMap.get(host?.dataset?.candidateId);
+    if (candidate) openImagePreview(candidate);
+    return;
+  }
   const scaleReset = closestTarget(target, '[data-scale-reset]');
   if (scaleReset) {
     event.preventDefault?.();
@@ -507,16 +554,11 @@ async function handlePickerClick(app, event) {
   if (applyButton) {
     event.preventDefault?.();
     event.stopPropagation?.();
-    const card = closestTarget(applyButton, '.pf2e-tokener-card');
-    const candidate = app._candidateMap.get(card?.dataset?.candidateId);
-    if (candidate)
-      await applyCandidateAction(
-        applyButton.dataset.applyAction,
-        candidate,
-        app.tokenDocument,
-        card,
-        app,
-      );
+    const host = closestTarget(applyButton, CANDIDATE_HOST);
+    const candidate = app._candidateMap.get(host?.dataset?.candidateId);
+    const action = applyButton.dataset.applyAction;
+    if (applyButton.hasAttribute?.('data-apply-remember')) rememberApplyChoice(app, action);
+    if (candidate) await applyCandidateAction(action, candidate, app.tokenDocument, host, app);
     return;
   }
 
@@ -603,7 +645,16 @@ async function handlePickerClick(app, event) {
   }
 
   const card = closestTarget(target, '.pf2e-tokener-card');
-  if (card) toggleCardActions(card);
+  if (card) selectCard(app, card);
+}
+
+/** Double-clicking a card applies it with the main button's choice. */
+async function handlePickerDoubleClick(app, event) {
+  const card = closestTarget(event.target, '.pf2e-tokener-card');
+  if (!card || closestTarget(event.target, 'button')) return;
+  event.preventDefault?.();
+  if (!selectCard(app, card)) return;
+  await applyMainChoice(app, card);
 }
 
 function handlePickerContextMenu(app, event) {
@@ -623,13 +674,32 @@ function handlePickerContextMenu(app, event) {
   if (candidate) openImagePreview(candidate);
 }
 
-function handlePickerKeyDown(event) {
+async function handlePickerKeyDown(app, event) {
+  if (event.key === 'Escape') {
+    const split = closestTarget(event.target, '[data-apply-split]');
+    const menu = split?.querySelector?.('[data-apply-choices]:not([hidden])');
+    if (menu) {
+      event.preventDefault?.();
+      event.stopPropagation?.();
+      setApplyMenuOpen(split, false);
+      split.querySelector?.('[data-apply-menu]')?.focus?.();
+      return;
+    }
+    if (closeCardDetail(app, event.target, { focusCard: true })) {
+      event.preventDefault?.();
+      event.stopPropagation?.();
+    }
+    return;
+  }
+
   if (event.key !== 'Enter' && event.key !== ' ') return;
   const card = matchesTarget(event.target, '.pf2e-tokener-card') ? event.target : null;
   if (!card) return;
 
   event.preventDefault?.();
-  toggleCardActions(card);
+  // The first press chooses the card, the next applies it.
+  if (card.classList.contains('is-selected')) await applyMainChoice(app, card);
+  else selectCard(app, card);
 }
 
 function handlePickerImageError(app, event) {
@@ -690,14 +760,26 @@ function syncCardActions(card, candidate) {
   const availableActions = new Set(
     getApplyActionsForCandidate(candidate).map((option) => option.action),
   );
-  card.querySelectorAll?.('[data-apply-action]').forEach((button) => {
+  const actions = getCardActions(card);
+  actions?.querySelectorAll?.('[data-apply-action]').forEach((button) => {
     if (!availableActions.has(button.dataset.applyAction)) button.remove?.();
   });
 
   if (availableActions.size === 0) {
-    card.querySelector?.('.pf2e-tokener-actions')?.remove?.();
+    if (card.classList.contains('is-selected')) closeCardDetail(null, card);
+    getCardActions(card)?.remove?.();
     card.classList.add('is-unavailable');
   }
+}
+
+/** A card's controls: on the card, or in the detail bar while the card is chosen. */
+function getCardActions(card) {
+  const own = card?.querySelector?.('.pf2e-tokener-actions');
+  if (own) return own;
+  const detail = getPickerDetail(card);
+  return detail?.dataset?.candidateId === card?.dataset?.candidateId
+    ? detail.querySelector?.('.pf2e-tokener-actions')
+    : null;
 }
 
 function restorePickerFocus(app, root) {
@@ -763,7 +845,7 @@ function restorePickerScroll(app, root) {
 }
 
 function handleScaleSliderInput(app, input) {
-  const card = closestTarget(input, '.pf2e-tokener-card');
+  const card = closestTarget(input, CANDIDATE_HOST);
   const candidate = app?._candidateMap?.get(card?.dataset?.candidateId);
   if (!card || !candidate) return;
 
@@ -775,7 +857,7 @@ function handleScaleSliderInput(app, input) {
 }
 
 function handleScaleResetClick(app, button) {
-  const card = closestTarget(button, '.pf2e-tokener-card');
+  const card = closestTarget(button, CANDIDATE_HOST);
   const candidate = app?._candidateMap?.get(card?.dataset?.candidateId);
   if (!card || !candidate) return;
 
@@ -1199,6 +1281,12 @@ function prepareCandidateView(candidate, app, viewId, favoriteIds = new Set()) {
     imageTagsTooltip: localize('HUD.EditCustomImageTags', 'Edit image tags'),
     hasScaleControls: scaleControls.length > 0,
     scaleControls,
+    apply: {
+      ...preparePickerApplyView(actions, app.applyChoice),
+      menuLabel: localize('HUD.ApplyMenu', 'Choose where to apply'),
+    },
+    previewLabel: localize('HUD.PreviewImage', 'Preview image'),
+    closeLabel: localize('HUD.Close', 'Close'),
     tabIndex: isUnavailable ? '-1' : '0',
     viewId,
   };
@@ -1774,14 +1862,107 @@ function isCurrentTokenArt(candidate, tokenDocument) {
   return Boolean(current && (current === candidate.tokenSrc || current === candidate.subjectSrc));
 }
 
-function toggleCardActions(card) {
-  if (card.classList.contains('is-unavailable')) return;
+function getPickerDetail(element) {
+  const panel = element?.closest?.('.pf2e-tokener-panel') ?? element;
+  return panel?.querySelector?.('[data-picker-detail]') ?? null;
+}
 
-  const grid = card.closest('.pf2e-tokener-grid');
-  grid?.querySelectorAll('.pf2e-tokener-card.is-open').forEach((openCard) => {
-    if (openCard !== card) openCard.classList.remove('is-open');
-  });
-  card.classList.toggle('is-open');
+function getCandidateKey(candidate) {
+  if (!candidate) return '';
+  return [candidate.tokenSrc, candidate.portraitSrc, candidate.subjectSrc, candidate.look ?? '']
+    .map((part) => String(part ?? ''))
+    .join('|');
+}
+
+/**
+ * Chooses a card: its controls move into the detail bar under the results, so the grid never
+ * reflows. Returns false when the card cannot be applied.
+ */
+function selectCard(app, card) {
+  if (!card || card.classList.contains('is-unavailable')) return false;
+  const detail = getPickerDetail(card);
+  if (!detail) return false;
+  const viewId = card.dataset.candidateId;
+  if (detail.dataset.candidateId === viewId) return true;
+
+  closeCardDetail(null, card);
+  const actions = card.querySelector('.pf2e-tokener-actions');
+  if (!actions) return false;
+  detail.dataset.candidateId = viewId;
+  detail.append(actions);
+  detail.hidden = false;
+  card.classList.add('is-selected');
+  card.setAttribute?.('aria-current', 'true');
+  if (app) app._selectedKey = getCandidateKey(app._candidateMap?.get(viewId));
+  return true;
+}
+
+/** Hands the chosen card its controls back and hides the bar. Returns the card it closed. */
+function closeCardDetail(app, element, { focusCard = false } = {}) {
+  const detail = getPickerDetail(element);
+  const viewId = detail?.dataset?.candidateId;
+  if (!detail || !viewId) return null;
+  const panel = detail.closest?.('.pf2e-tokener-panel') ?? detail.parentElement;
+  const card = panel?.querySelector?.(`.pf2e-tokener-card[data-candidate-id="${viewId}"]`);
+  const actions = detail.querySelector('.pf2e-tokener-actions');
+  if (actions) {
+    setApplyMenuOpen(actions, false);
+    if (card) card.append(actions);
+    else actions.remove();
+  }
+  delete detail.dataset.candidateId;
+  detail.hidden = true;
+  card?.classList.remove('is-selected');
+  card?.removeAttribute?.('aria-current');
+  if (app) app._selectedKey = null;
+  if (focusCard) card?.focus?.();
+  return card ?? detail;
+}
+
+/** After a re-render, the same art stays chosen while it is still listed. */
+function restorePickerSelection(app, root) {
+  if (!app?._selectedKey) return;
+  for (const [viewId, candidate] of app._candidateMap ?? []) {
+    if (getCandidateKey(candidate) !== app._selectedKey) continue;
+    const card = root?.querySelector?.(`.pf2e-tokener-card[data-candidate-id="${viewId}"]`);
+    if (card && selectCard(app, card)) return;
+  }
+  app._selectedKey = null;
+}
+
+async function applyMainChoice(app, card) {
+  const detail = getPickerDetail(card);
+  const main = detail?.querySelector?.('.pf2e-tokener-apply-main');
+  const candidate = app?._candidateMap?.get(detail?.dataset?.candidateId);
+  if (!main || !candidate) return;
+  await applyCandidateAction(main.dataset.applyAction, candidate, app.tokenDocument, detail, app);
+}
+
+function rememberApplyChoice(app, action) {
+  if (!app || app.applyChoice === action) return;
+  app.applyChoice = action;
+  void setPickerApplyChoice(action);
+}
+
+function setApplyMenuOpen(container, open) {
+  const menu = container?.querySelector?.('[data-apply-choices]');
+  if (!menu) return;
+  menu.hidden = !open;
+  container
+    .querySelector?.('[data-apply-menu]')
+    ?.setAttribute?.('aria-expanded', open ? 'true' : 'false');
+  if (open) menu.querySelector?.('.is-selected, [data-apply-action]')?.focus?.();
+}
+
+function toggleApplyMenu(toggle) {
+  const split = closestTarget(toggle, '[data-apply-split]');
+  const menu = split?.querySelector?.('[data-apply-choices]');
+  if (menu) setApplyMenuOpen(split, menu.hidden);
+}
+
+function closeApplyMenus(element) {
+  const detail = getPickerDetail(element);
+  if (detail) setApplyMenuOpen(detail, false);
 }
 
 export function getCreatedTokenApplyActions(tokenDocument) {
