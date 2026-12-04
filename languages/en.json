@@ -120,7 +120,7 @@
   "PF2ETokener.Settings.PickerGridSize.Name": "Token browser grid size",
   "PF2ETokener.Settings.PickerGridSize.Hint": "Client-side default thumbnail size for the Tokener browser.",
   "PF2ETokener.Settings.PlayerOwned.Name": "Allow player-owned token access",
-  "PF2ETokener.Settings.PlayerOwned.Hint": "Let players open Tokener from Token HUD for tokens they can update. Actor sheet and actor directory controls remain GM-only.",
+  "PF2ETokener.Settings.PlayerOwned.Hint": "Let players open Tokener from the Token HUD for tokens they can update, and from the sheet image of actors they own. The actor directory stays GM-only.",
   "PF2ETokener.Creator.Title": "Token Creator",
   "PF2ETokener.Creator.Open": "Create token",
   "PF2ETokener.Creator.OpenTooltip": "Make a new token from any image, with automatic background removal.",

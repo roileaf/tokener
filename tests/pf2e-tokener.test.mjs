@@ -2576,6 +2576,53 @@ test('player-owned token picker only offers the selected token action', async ()
   }
 });
 
+test('player picker offers actor and portrait choices for actors they own', async () => {
+  const previousGame = globalThis.game;
+  class FakeApplicationV2 {}
+  const fakeMixin = (BaseApplication) => class FakeHandlebarsApplication extends BaseApplication {};
+  const PickerApplication = getTokenPickerApplicationClass(FakeApplicationV2, fakeMixin);
+  state.index = [
+    {
+      id: 'guard-token',
+      label: 'Guard Token',
+      moduleId: 'custom',
+      moduleTitle: 'Custom',
+      scaleX: 1,
+      scaleY: 1,
+      searchText: 'guard token custom',
+      tokenSrc: 'uploads/tokens/guard.webp',
+      portraitSrc: 'uploads/portraits/guard.webp',
+    },
+  ];
+  const actor = {
+    canUserModify: (user, action) => user.id === 'player1' && action === 'update',
+    prototypeToken: { texture: {} },
+  };
+  const actionsFor = async (tokenDocument) => {
+    const app = new PickerApplication({ tokenDocument });
+    const context = await app._prepareContext({});
+    return context.sections[0].candidates[0].actions.map((action) => action.action);
+  };
+
+  try {
+    globalThis.game = {
+      user: { id: 'player1', isGM: false },
+      settings: { get: () => true },
+    };
+    assert.deepEqual(await actionsFor(createActorTokenDocument(actor)), ['actor', 'portrait']);
+    assert.deepEqual(
+      await actionsFor({
+        actor,
+        canUserModify: (user, action) => user.id === 'player1' && action === 'update',
+      }),
+      ['token', 'actor', 'portrait', 'both'],
+    );
+  } finally {
+    state.index = [];
+    globalThis.game = previousGame;
+  }
+});
+
 test('actor picker proxy writes token updates through the actor prototype token', async () => {
   const updates = [];
   const actor = {
@@ -3543,20 +3590,20 @@ test('Token HUD button renders for players who can update the token when enabled
   }
 });
 
-test('actor sheet Tokener button stays hidden for player-owned actors', () => {
+function renderPlayerActorSheet({ allowed, owner }) {
   const previousGame = globalThis.game;
   const host = createFakeElement();
   const image = createFakeElement();
   const root = createFakeElement();
   const addedClasses = [];
   const actor = {
-    canUserModify: (user, action) => user.id === 'player1' && action === 'update',
+    canUserModify: (user, action) => owner && user.id === 'player1' && action === 'update',
   };
 
   try {
     globalThis.game = {
-      user: { id: 'player1', isGM: false },
-      settings: { get: () => true },
+      user: { id: 'player1', isGM: false, can: () => false },
+      settings: { get: () => allowed },
     };
     root.ownerDocument = { createElement: createFakeElement };
     root.querySelector = () => image;
@@ -3568,14 +3615,26 @@ test('actor sheet Tokener button stays hidden for player-owned actors', () => {
 
     renderActorSheetTokenerEntry({ actor }, root);
 
-    assert.deepEqual(addedClasses, []);
-    assert.equal(
-      host.children.some((child) => child.className.includes('pf2e-tokener-actor-sheet-button')),
-      false,
-    );
+    return {
+      addedClasses,
+      shown: host.children.some((child) =>
+        child.className.includes('pf2e-tokener-actor-sheet-button'),
+      ),
+    };
   } finally {
     globalThis.game = previousGame;
   }
+}
+
+test('actor sheet Tokener button shows for player-owned actors when player access is on', () => {
+  const result = renderPlayerActorSheet({ allowed: true, owner: true });
+  assert.deepEqual(result.addedClasses, ['pf2e-tokener-actor-sheet-image-host']);
+  assert.equal(result.shown, true);
+});
+
+test('actor sheet Tokener button stays hidden for players without access or ownership', () => {
+  assert.equal(renderPlayerActorSheet({ allowed: false, owner: true }).shown, false);
+  assert.equal(renderPlayerActorSheet({ allowed: true, owner: false }).shown, false);
 });
 
 test('actor directory Tokener listener stays GM-only', () => {

@@ -10,7 +10,7 @@ export function registerPermissionSettings(settings = globalThis.game?.settings)
     name: localize('Settings.PlayerOwned.Name', 'Allow player-owned token access'),
     hint: localize(
       'Settings.PlayerOwned.Hint',
-      'Let players open Tokener from Token HUD for tokens they can update. Actor sheet and actor directory controls remain GM-only.',
+      'Let players open Tokener from the Token HUD for tokens they can update, and from the sheet image of actors they own. The actor directory stays GM-only.',
     ),
     scope: 'world',
     config: true,
@@ -52,9 +52,15 @@ export function canUseTokener(settings = globalThis.game?.settings) {
   return Boolean(user.isGM) || isPlayerOwnedTokenerAllowed(settings);
 }
 
-export function canUseActorTokenerEntry(actor) {
+/**
+ * The actor sheet's Tokener buttons: always for the GM, and for players who can update the actor
+ * once the GM allows player access.
+ */
+export function canUseActorTokenerEntry(actor, settings = globalThis.game?.settings) {
   const user = globalThis.game?.user;
-  return Boolean(user?.isGM && actor);
+  if (!user || !actor) return false;
+  if (user.isGM) return true;
+  return isPlayerOwnedTokenerAllowed(settings) && canUserUpdateDocument(actor, user);
 }
 
 export function shouldRestrictTokenerToSelectedToken() {

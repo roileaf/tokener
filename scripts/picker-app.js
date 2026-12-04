@@ -47,7 +47,7 @@ import {
   parseImageTagOverrideImport,
   setImageTagOverrides,
 } from './image-tags.js';
-import { shouldRestrictTokenerToSelectedToken } from './permissions.js';
+import { canUserUpdateDocument, shouldRestrictTokenerToSelectedToken } from './permissions.js';
 import {
   getPickerApplyChoice,
   preparePickerApplyView,
@@ -1293,14 +1293,13 @@ function prepareCandidateView(candidate, app, viewId, favoriteIds = new Set()) {
 }
 
 function getPickerApplyActionsForCandidate(candidate, tokenDocument) {
-  const actions = getApplyActionsForCandidate(candidate);
-  if (shouldRestrictTokenerToSelectedToken()) {
-    return tokenDocument?.isTokenerActorProxy
-      ? []
-      : actions.filter((option) => option.action === 'token');
-  }
-  if (!tokenDocument?.isTokenerActorProxy) return actions;
-  return actions.filter((option) => option.action !== 'token' && option.action !== 'both');
+  let actions = getApplyActionsForCandidate(candidate);
+  if (tokenDocument?.isTokenerActorProxy)
+    actions = actions.filter((option) => option.action !== 'token' && option.action !== 'both');
+  if (!shouldRestrictTokenerToSelectedToken()) return actions;
+  // Players change the actor (its token and portrait) only when they can update it.
+  if (canUserUpdateDocument(getDocumentActor(tokenDocument))) return actions;
+  return actions.filter((option) => option.action === 'token');
 }
 
 function hasTokenScaleAction(actions) {
