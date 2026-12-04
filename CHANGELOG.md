@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.2 - 2026-12-04
+
+### Changed
+
+- Player access: when the GM turns on **Allow player-owned token access**, players also get the Tokener buttons on the image of sheets for actors they own, and can apply art to that actor's token, its default token and its portrait. The actor directory shortcut stays GM-only.
+
 ## 3.4.1 - 2026-12-03
 
 ### Changed
