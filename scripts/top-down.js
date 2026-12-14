@@ -445,15 +445,20 @@ function loadSessions(ort, onStatus) {
     const urls = await fetchModelFiles(files, onStatus);
     onStatus?.({ phase: 'loading' });
     const models = {};
-    // One at a time: building a session briefly needs its weights twice over.
-    for (const [key, { url, data }] of Object.entries(GRAPHS)) {
-      models[key] = await ort.InferenceSession.create(urls.get(url), {
-        executionProviders: ['webgpu'],
-        externalData: data.map((name) => ({
-          path: name,
-          data: urls.get(url.replace(/[^/]+$/, name)),
-        })),
-      });
+    try {
+      // One at a time: building a session briefly needs its weights twice over.
+      for (const [key, { url, data }] of Object.entries(GRAPHS)) {
+        models[key] = await ort.InferenceSession.create(urls.get(url), {
+          executionProviders: ['webgpu'],
+          externalData: data.map((name) => ({
+            path: name,
+            data: urls.get(url.replace(/[^/]+$/, name)),
+          })),
+        });
+      }
+    } finally {
+      // Built sessions hold their weights; the blob URLs to the kept files would outlive every reload.
+      revokeBlobUrls(urls);
     }
     return models;
   })().catch((error) => {
@@ -515,6 +520,12 @@ async function fetchModelFiles(urls, onStatus) {
 }
 
 const getFileName = (url) => url.split('/').pop();
+
+export function revokeBlobUrls(urls) {
+  for (const url of urls.values()) {
+    if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+  }
+}
 
 /** A kept model file, if it is complete (an interrupted download leaves a shorter one). */
 async function readKeptFile(folder, url) {

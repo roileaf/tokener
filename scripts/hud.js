@@ -142,7 +142,7 @@ async function flipLookFacing(tokenDocument, id) {
     .map((token) => [token, buildFlipFacingUpdate(token, id, getDefaultTopDownFacing(token))])
     .filter(([, update]) => update);
   try {
-    await Promise.all(updates.map(([token, update]) => token.update(update)));
+    await updateTokensTogether(updates);
   } catch (error) {
     console.error('pf2e-tokener | Failed to turn the token look around', error);
   }
@@ -170,13 +170,30 @@ async function switchLook(tokenDocument, id) {
     .map((token) => [token, buildLookUpdate(token, id)])
     .filter(([, update]) => update);
   try {
-    await Promise.all(updates.map(([token, update]) => token.update(update)));
+    await updateTokensTogether(updates);
   } catch (error) {
     console.error('pf2e-tokener | Failed to switch the token look', error);
     globalThis.ui?.notifications?.error?.(
       localize('Notifications.ViewToggleFailed', 'Tokener: failed to switch the token look.'),
     );
   }
+}
+
+/** One request per scene for [token, update] pairs, instead of one per token. */
+export async function updateTokensTogether(updates) {
+  const byScene = new Map();
+  for (const [token, update] of updates) {
+    const scene = token.parent;
+    if (!scene?.updateEmbeddedDocuments || !token.id) {
+      await token.update(update);
+      continue;
+    }
+    if (!byScene.has(scene)) byScene.set(scene, []);
+    byScene.get(scene).push({ _id: token.id, ...update });
+  }
+  await Promise.all(
+    [...byScene].map(([scene, changes]) => scene.updateEmbeddedDocuments('Token', changes)),
+  );
 }
 
 function setHudButtonRevertState(button, tokenDocument) {

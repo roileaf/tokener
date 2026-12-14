@@ -691,6 +691,8 @@ export function getTokenCreatorApplicationClass() {
     }
 
     async _onClose(options) {
+      globalThis.cancelAnimationFrame?.(this._previewFrame);
+      this._previewFrame = null;
       stopAnimationPlayback(this);
       globalThis.removeEventListener?.('paste', this._onPaste);
       globalThis.removeEventListener?.('keydown', this._onKeyDown, true);
@@ -1669,7 +1671,7 @@ function bindPreviewInteractions(app, canvas) {
     if (!drag) {
       syncLayerCursor(app, canvas, getTokenPoint(app, canvas, event));
       syncBrushCursor(app);
-      renderCreatorPreview(app);
+      renderCreatorPreviewSoon(app);
       return;
     }
     if (drag.layerMove) {
@@ -1680,7 +1682,7 @@ function bindPreviewInteractions(app, canvas) {
       const ratio = canvas.width / (canvas.clientWidth || canvas.width);
       app.viewport.panX = drag.panX + (event.clientX - drag.x) * ratio;
       app.viewport.panY = drag.panY + (event.clientY - drag.y) * ratio;
-      renderCreatorPreview(app);
+      renderCreatorPreviewSoon(app);
       return;
     }
     if (drag.fill) {
@@ -1709,7 +1711,7 @@ function bindPreviewInteractions(app, canvas) {
       const last = drag.lasso.at(-1);
       if (Math.hypot(point.x - last.x, point.y - last.y) >= LASSO_SPACING) {
         drag.lasso.push(point);
-        renderCreatorPreview(app);
+        renderCreatorPreviewSoon(app);
       }
       return;
     }
@@ -1729,7 +1731,7 @@ function bindPreviewInteractions(app, canvas) {
     const view = getActiveView(app);
     view.offsetX = drag.offsetX + ((event.clientX - drag.x) * ratio) / frame.width;
     view.offsetY = drag.offsetY + ((event.clientY - drag.y) * ratio) / frame.height;
-    renderCreatorPreview(app);
+    renderCreatorPreviewSoon(app);
   });
   const endDrag = () => {
     const wasPin = Boolean(drag?.pinId);
@@ -4425,6 +4427,18 @@ async function removeBackgroundWithModel(
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// Pointer moves come faster than frames: hovering and dragging draw at most once a frame.
+export function renderCreatorPreviewSoon(app) {
+  const requestFrame = globalThis.requestAnimationFrame;
+  if (typeof requestFrame !== 'function') return renderCreatorPreview(app);
+  if (app._previewFrame) return undefined;
+  app._previewFrame = requestFrame(() => {
+    app._previewFrame = null;
+    renderCreatorPreview(app);
+  });
+  return undefined;
 }
 
 function renderCreatorPreview(app) {

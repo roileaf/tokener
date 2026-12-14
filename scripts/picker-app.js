@@ -208,6 +208,8 @@ export function getTokenPickerApplicationClass(
     }
 
     async _onClose(options) {
+      clearTimeout(this._searchRenderTimer);
+      this._searchRenderTimer = null;
       if (activePicker === this) activePicker = null;
       await super._onClose?.(options);
     }
@@ -443,21 +445,21 @@ function handlePickerInput(app, event) {
     app.searchQuery = target.value;
     resetResultLimit(app);
     app._focusSearch = true;
-    renderMainPart(app);
+    renderMainPartSoon(app);
     return;
   }
 
   if (matchesTarget(target, '.pf2e-tokener-source-search')) {
     app.sourceFilterQuery = target.value;
     app._focusSourceSearch = true;
-    renderMainPart(app);
+    renderMainPartSoon(app);
     return;
   }
 
   if (matchesTarget(target, '.pf2e-tokener-tag-search')) {
     app.tagFilterQuery = target.value;
     app._focusTagSearch = true;
-    renderMainPart(app);
+    renderMainPartSoon(app);
   }
 }
 
@@ -1002,6 +1004,17 @@ function matchesTarget(target, selector) {
 
 function closestTarget(target, selector) {
   return target?.closest?.(selector) ?? (matchesTarget(target, selector) ? target : null);
+}
+
+// Each search keystroke re-runs the search over the whole art index; typing settles first.
+export const SEARCH_RENDER_DELAY = 150;
+
+export function renderMainPartSoon(app) {
+  clearTimeout(app._searchRenderTimer);
+  app._searchRenderTimer = setTimeout(() => {
+    app._searchRenderTimer = null;
+    renderMainPart(app);
+  }, SEARCH_RENDER_DELAY);
 }
 
 function renderMainPart(app, { preserveScroll = false } = {}) {

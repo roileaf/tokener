@@ -5,7 +5,7 @@ import { registerFavoriteSettings } from './favorites.js';
 import { installApi, warmIndexInBackground } from './foundry-index.js';
 import { registerPickerGridSizeSetting } from './grid-size.js';
 import { registerPickerApplySetting } from './picker-apply.js';
-import { renderTokenHud, updateOpenPanelsCanvasZoom } from './hud.js';
+import { renderTokenHud } from './hud.js';
 import {
   registerLookRedraw,
   registerTopDownLayering,
@@ -208,7 +208,6 @@ function registerFoundryIntegration() {
       hooks.on(hook, renderActorSheetTokenerEntry);
     }
     hooks.on('renderActorDirectory', renderActorDirectoryTokenerEntry);
-    hooks.on('canvasPan', updateOpenPanelsCanvasZoom);
     // Build (or load from cache) the art index while the world is idle, never blocking startup.
     if (canUseTokener()) warmIndexInBackground();
   });
