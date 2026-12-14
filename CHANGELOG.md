@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.4.3 - 2026-12-14
+
+### Performance
+
+- **Typing in the picker search** waits until you stop typing before searching, instead of searching the whole art index on every key.
+- **The token creator's preview** draws at most once per frame while you move the pointer.
+- **Applying art to several tokens** goes out as one update per scene.
+- **Less memory held.** Model previews free their files once built, and an unused canvas hook is gone.
+
 ## 3.4.2 - 2026-12-04
 
 ### Changed
