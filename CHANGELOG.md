@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.4 - 2026-12-16
+
+### Changed
+
+- Token Creator: saving art with breakout room no longer scales the token up or turns off PF2e's scale lock (autoscale); the system sets the token scale. More breakout room now makes the frame smaller on the grid. Applying new art to a token an earlier version saved this way turns autoscale back on.
+
 ## 3.4.3 - 2026-12-14
 
 ### Performance
