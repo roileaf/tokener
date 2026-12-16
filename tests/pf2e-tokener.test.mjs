@@ -5029,7 +5029,7 @@ test('animated ring tokens use the token video as the ring subject', async () =>
   assert.equal(update['ring.enabled'], true);
   assert.equal(update['ring.subject.texture'], '');
   assert.equal(update['ring.subject.scale'], 1.25);
-  assert.equal(update['texture.scaleX'], 1.25);
+  assert.equal(update['texture.scaleX'], 1);
 });
 
 test('animated ring tokens keep ring colours and honour a ring scale override', async () => {

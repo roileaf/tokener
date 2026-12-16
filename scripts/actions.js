@@ -20,8 +20,8 @@ export const STILL_FLAG_PATH = `flags.${MODULE_ID}.still`;
 const PF2E_AUTOSCALE_PATH = 'flags.pf2e.autoscale';
 
 /**
- * Created tokens with breakout room draw their frame smaller inside the art, so the token is
- * enlarged by this factor on top of its normal scale to keep the frame at grid size.
+ * Created tokens with breakout room draw their frame smaller inside the art by this factor. Only
+ * the dynamic ring's subject uses it; the token scale is left to the system.
  */
 export function getBreakoutScale(candidate) {
   const scale = Number(candidate?.breakoutScale);
@@ -131,15 +131,16 @@ export function buildTokenUpdate(candidate, { scale, ringScale, profile, documen
   const ringScaleOverride = getScaleOverride(ringScale);
   const baseScaleX = numberOr(candidate?.scaleX ?? candidate?.scale, 1);
   const baseScaleY = numberOr(candidate?.scaleY ?? candidate?.scale, baseScaleX);
+  // Breakout art is not enlarged: the token keeps the scale the system gives it (PF2e autoscale).
   const breakout = getBreakoutScale(candidate);
-  const scaleX = (scaleOverride ?? baseScaleX) * breakout;
-  const scaleY = (scaleOverride ?? baseScaleY) * breakout;
+  const scaleX = scaleOverride ?? baseScaleX;
+  const scaleY = scaleOverride ?? baseScaleY;
   const update = {
     'texture.src': tokenSrc,
     'texture.scaleX': scaleX,
     'texture.scaleY': scaleY,
     randomImg: false,
-    ...buildBreakoutUpdate(breakout, tokenSrc, document, systemProfile),
+    ...buildBreakoutUpdate(document, systemProfile),
   };
   const stillSrc = getImageSource(candidate?.stillSrc);
   if (stillSrc) update[STILL_FLAG_PATH] = { src: tokenSrc, image: stillSrc };
@@ -183,25 +184,16 @@ function applyRingColors(update, candidate) {
 }
 
 /**
- * PF2e's size-based autoscale rewrites the token scale every time it is prepared, which would
- * undo the breakout enlargement, so it is turned off while breakout art is applied and restored
- * when other art replaces it.
+ * Tokens saved by earlier versions were enlarged for breakout room with PF2e autoscale turned off.
+ * New art clears that record and gives autoscale back, so the system sizes the token again.
  */
-function buildBreakoutUpdate(breakout, src, documentLike, profile) {
+function buildBreakoutUpdate(documentLike, profile) {
   const previous = readBreakoutState(documentLike, { current: false });
-  const pf2e = profile?.id === 'pf2e';
-  const update = {};
-  if (breakout > 1) {
-    const autoscale = previous
-      ? previous.autoscale
-      : (readPath(documentLike?._source, PF2E_AUTOSCALE_PATH) ?? null);
-    update[BREAKOUT_FLAG_PATH] = { scale: breakout, src, autoscale: autoscale ?? null };
-    if (pf2e) update[PF2E_AUTOSCALE_PATH] = false;
-  } else if (previous) {
-    update[BREAKOUT_FLAG_PATH] = null;
-    if (pf2e && typeof previous.autoscale === 'boolean')
-      update[PF2E_AUTOSCALE_PATH] = previous.autoscale;
-  }
+  if (!previous) return {};
+  const update = { [BREAKOUT_FLAG_PATH]: null };
+  if (profile?.id === 'pf2e')
+    update[PF2E_AUTOSCALE_PATH] =
+      typeof previous.autoscale === 'boolean' ? previous.autoscale : true;
   return update;
 }
 

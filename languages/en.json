@@ -305,7 +305,7 @@
   "PF2ETokener.Creator.ComposeNeedsCutout": "Remove the background first (Auto, AI or touch-ups), then use Auto compose.",
   "PF2ETokener.Creator.ComposeBreakOut": "Breaking out of the frame",
   "PF2ETokener.Creator.BreakoutRoom": "Breakout room",
-  "PF2ETokener.Creator.BreakoutRoomTooltip": "Space around the frame for popped-out parts to reach past its edge. The token is scaled up in Foundry so the frame still fits the grid.",
+  "PF2ETokener.Creator.BreakoutRoomTooltip": "Space around the frame for popped-out parts to reach past its edge. The frame gets smaller inside the image; the token scale is left to the system.",
   "PF2ETokener.Creator.ComposeAllPopOut": "everything breaks out",
   "PF2ETokener.Creator.PopOutShadow": "Shadow under popped parts",
   "PF2ETokener.Creator.ShortcutPin": "Pins: click to add, drag to move or keyframe, right-click to remove",

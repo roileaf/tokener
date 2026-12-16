@@ -1126,23 +1126,24 @@ test('breakout room shrinks the ring inside the token and scales the token up to
   assert.equal(candidate.subjectScale, 1.25);
 });
 
-test('breakout art enlarges the creature scale, pauses PF2e autoscale and restores it later', async () => {
-  const { buildTokenUpdate, getBaseTokenScale } = await import('../scripts/actions.js');
+test('breakout art keeps the system scale and PF2e autoscale', async () => {
+  const { buildTokenUpdate } = await import('../scripts/actions.js');
   const profile = { id: 'pf2e' };
   const small = { _source: { flags: { pf2e: { autoscale: true } } } };
   const update = buildTokenUpdate(
     { tokenSrc: 'k.webp', subjectSrc: 'k.webp', subjectScale: 1.25, breakoutScale: 1.25 },
     { scale: 0.8, profile, document: small },
   );
-  assert.equal(update['texture.scaleX'], 1);
+  assert.equal(update['texture.scaleX'], 0.8);
+  assert.equal(update['texture.scaleY'], 0.8);
   assert.equal(update['ring.subject.scale'], 1.25);
-  assert.equal(update['flags.pf2e.autoscale'], false);
-  assert.deepEqual(update['flags.pf2e-tokener.breakout'], {
-    scale: 1.25,
-    src: 'k.webp',
-    autoscale: true,
-  });
+  assert.equal('flags.pf2e.autoscale' in update, false);
+  assert.equal('flags.pf2e-tokener.breakout' in update, false);
+});
 
+test('new art undoes the breakout enlargement older versions saved', async () => {
+  const { buildTokenUpdate, getBaseTokenScale } = await import('../scripts/actions.js');
+  const profile = { id: 'pf2e' };
   const applied = {
     _source: {
       texture: { src: 'k.webp', scaleX: 1, scaleY: 1 },
@@ -1153,9 +1154,6 @@ test('breakout art enlarges the creature scale, pauses PF2e autoscale and restor
     },
   };
   assert.equal(getBaseTokenScale(applied, 1), 0.8);
-  const reverted = structuredClone(applied);
-  reverted._source.texture.src = 'old.webp';
-  assert.equal(getBaseTokenScale(reverted, 1), 1);
   const plain = buildTokenUpdate(
     { tokenSrc: 'p.webp' },
     { scale: 0.8, profile, document: applied },
@@ -1163,6 +1161,15 @@ test('breakout art enlarges the creature scale, pauses PF2e autoscale and restor
   assert.equal(plain['texture.scaleX'], 0.8);
   assert.equal(plain['flags.pf2e-tokener.breakout'], null);
   assert.equal(plain['flags.pf2e.autoscale'], true);
+
+  const unknown = structuredClone(applied);
+  unknown._source.flags['pf2e-tokener'].breakout.autoscale = null;
+  const relocked = buildTokenUpdate(
+    { tokenSrc: 'q.webp', breakoutScale: 2 },
+    { scale: 1, profile, document: unknown },
+  );
+  assert.equal(relocked['texture.scaleX'], 1);
+  assert.equal(relocked['flags.pf2e.autoscale'], true);
 });
 
 test('P selects the pin tool', async () => {
