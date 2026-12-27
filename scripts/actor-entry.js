@@ -4,30 +4,66 @@ import { openTokenPicker } from './picker-app.js';
 import { canUseTokenCreator, openTokenCreator } from './token-creator.js';
 import { localize, normalizeHudElement, pruneStaleDependentTokens } from './utils.js';
 
-const ACTOR_SHEET_IMAGE_SELECTOR = [
-  'img[data-edit="img"]',
-  'img.profile-img',
-  'img.actor-image',
-  'img[data-action="editImage"]',
-].join(',');
-const ACTOR_SHEET_IMAGE_HOST_SELECTOR = [
-  '.image-container',
-  '.profile-img-container',
-  '.portrait',
-  '.avatar',
-  '.sheet-profile',
-  'figure',
-].join(',');
-const ACTOR_SHEET_BUTTON_CLASS = 'pf2e-tokener-actor-sheet-button';
-const ACTOR_SHEET_CREATE_CLASS = 'pf2e-tokener-actor-sheet-create';
-const ACTOR_SHEET_IMAGE_HOST_CLASS = 'pf2e-tokener-actor-sheet-image-host';
+const ACTOR_SHEET_BUTTON_CLASS = 'pf2e-tokener-sheet-open';
+const ACTOR_SHEET_CREATE_CLASS = 'pf2e-tokener-sheet-create';
 const ACTOR_DIRECTORY_ENTRY_SELECTOR = '[data-document-id],[data-entry-id],[data-actor-id]';
 
-export function renderActorSheetTokenerEntry(app, html) {
-  const root = normalizeHudElement(html);
+/** Title bar buttons of an Application V1 actor sheet (all PF2e actor sheets). */
+export function addActorSheetHeaderButtons(app, buttons) {
+  addSheetEntries(app, buttons, 'class', (entry) => ({
+    class: entry.id,
+    label: entry.label,
+    tooltip: entry.tooltip,
+    icon: entry.icon,
+    onclick: entry.open,
+  }));
+}
+
+/** The same entries in an ApplicationV2 actor sheet's title bar menu. */
+export function addActorSheetHeaderControls(app, controls) {
+  addSheetEntries(app, controls, 'action', (entry) => ({
+    action: entry.id,
+    label: entry.label,
+    icon: entry.icon,
+    onClick: entry.open,
+  }));
+}
+
+function addSheetEntries(app, list, idKey, toButton) {
   const actor = getSheetActor(app);
-  if (!root || !canUseTokenerActor(actor)) return;
-  installActorSheetTokenerButton(root, actor, app);
+  if (!Array.isArray(list) || !canUseTokenerActor(actor)) return;
+  if (list.some((button) => button?.[idKey] === ACTOR_SHEET_BUTTON_CLASS)) return;
+  list.unshift(...getSheetEntries(app, actor).map(toButton));
+}
+
+function getSheetEntries(app, actor) {
+  // Read on click: the sheet can be handed a token after it first renders.
+  const getDocument = () => getSheetTokenerDocument(app, actor);
+  const entries = [
+    {
+      id: ACTOR_SHEET_BUTTON_CLASS,
+      label: localize('HUD.ActorSheetButton', 'Tokener'),
+      tooltip: localize('HUD.ActorSheetButtonTooltip', 'Open Tokener'),
+      icon: 'fa-solid fa-images',
+      open: () => {
+        const document = getDocument();
+        return document.isTokenerActorProxy
+          ? openTokenPickerForActor(actor)
+          : openTokenPicker(document);
+      },
+    },
+  ];
+  // Straight to the Token Creator, without loading the art list first (slow on big libraries).
+  if (canUseTokenCreator()) {
+    entries.push({
+      id: ACTOR_SHEET_CREATE_CLASS,
+      label: localize('HUD.ActorSheetCreate', 'Create token'),
+      tooltip: localize('HUD.ActorSheetCreateTooltip', 'Create token image'),
+      icon: 'fa-solid fa-wand-magic-sparkles',
+      open: () => openTokenCreator(getDocument()),
+    });
+  }
+  return entries;
 }
 
 /**
@@ -116,69 +152,6 @@ export function createActorTokenDocument(actor) {
     },
   };
   return proxy;
-}
-
-function installActorSheetTokenerButton(root, actor, app = null) {
-  const image = root.querySelector?.(ACTOR_SHEET_IMAGE_SELECTOR);
-  const host = getActorSheetImageHost(image);
-  if (!host || host.querySelector?.(`.${ACTOR_SHEET_BUTTON_CLASS}`)) return;
-
-  // Read on click: the sheet can be handed a token after it first renders.
-  const getDocument = () => getSheetTokenerDocument(app, actor);
-  const button = createActorSheetTokenerButton(root, actor, getDocument);
-  if (!button) return;
-
-  host.classList?.add(ACTOR_SHEET_IMAGE_HOST_CLASS);
-  host.append?.(button);
-  // Straight to the Token Creator, without loading the art list first (slow on big libraries).
-  if (canUseTokenCreator()) {
-    const create = createActorSheetButton(root, {
-      className: `${ACTOR_SHEET_BUTTON_CLASS} ${ACTOR_SHEET_CREATE_CLASS}`,
-      tooltip: localize('HUD.ActorSheetCreateTooltip', 'Create token image'),
-      icon: 'fa-wand-magic-sparkles',
-      onClick: () => openTokenCreator(getDocument()),
-    });
-    if (create) host.append?.(create);
-  }
-}
-
-function createActorSheetTokenerButton(root, actor, getDocument) {
-  return createActorSheetButton(root, {
-    className: ACTOR_SHEET_BUTTON_CLASS,
-    tooltip: localize('HUD.ActorSheetButtonTooltip', 'Open Tokener'),
-    icon: 'fa-images',
-    onClick: () => {
-      const document = getDocument();
-      return document.isTokenerActorProxy
-        ? openTokenPickerForActor(actor)
-        : openTokenPicker(document);
-    },
-  });
-}
-
-function createActorSheetButton(root, { className, tooltip, icon, onClick }) {
-  const document = root?.ownerDocument ?? globalThis.document;
-  const button = document?.createElement?.('button');
-  if (!button) return null;
-
-  button.type = 'button';
-  button.className = className;
-  button.dataset.tooltip = tooltip;
-  button.dataset.tooltipDirection = 'UP';
-  button.innerHTML = `<i class="fas ${icon}" aria-hidden="true"></i>`;
-  button.addEventListener?.('click', async (event) => {
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    await onClick();
-  });
-  return button;
-}
-
-function getActorSheetImageHost(image) {
-  if (!image) return null;
-  const closestHost = image.closest?.(ACTOR_SHEET_IMAGE_HOST_SELECTOR);
-  if (closestHost && closestHost !== image) return closestHost;
-  return image.parentElement ?? null;
 }
 
 function getSheetActor(app) {

@@ -10,7 +10,7 @@ export function registerPermissionSettings(settings = globalThis.game?.settings)
     name: localize('Settings.PlayerOwned.Name', 'Allow player-owned token access'),
     hint: localize(
       'Settings.PlayerOwned.Hint',
-      'Let players open Tokener from the Token HUD for tokens they can update, and from the sheet image of actors they own. The actor directory stays GM-only.',
+      'Let players open Tokener from the Token HUD for tokens they can update, and from the sheet title bar of actors they own. The actor directory stays GM-only.',
     ),
     scope: 'world',
     config: true,

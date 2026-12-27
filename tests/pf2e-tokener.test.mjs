@@ -61,7 +61,8 @@ import {
   registerImageTagSettings,
   renderTokenHud,
   renderActorDirectoryTokenerEntry,
-  renderActorSheetTokenerEntry,
+  addActorSheetHeaderButtons,
+  addActorSheetHeaderControls,
   registerPermissionSettings,
   revertTokenerChangeToOriginal,
   revertTokenerChangeToSnapshot,
@@ -2655,30 +2656,10 @@ test('actor picker proxy writes token updates through the actor prototype token'
   ]);
 });
 
-test('actor sheet Tokener entry renders bottom-left hover buttons instead of right-click hook', () => {
-  const actorEntry = fs.readFileSync(new URL('../scripts/actor-entry.js', import.meta.url), 'utf8');
-  const sheetFunction = actorEntry.slice(
-    actorEntry.indexOf('export function renderActorSheetTokenerEntry'),
-    actorEntry.indexOf('export function renderActorDirectoryTokenerEntry'),
-  );
-  const css = fs.readFileSync(new URL('../styles/pf2e-tokener.css', import.meta.url), 'utf8');
-
-  assert.match(actorEntry, /pf2e-tokener-actor-sheet-button/);
-  assert.match(actorEntry, /installActorSheetTokenerButton/);
-  assert.match(actorEntry, /dataset\.tooltip/);
-  assert.match(actorEntry, /addEventListener\?\.\('click'/);
-  assert.match(actorEntry, /openTokenPickerForActor\(actor\)/);
-  assert.doesNotMatch(sheetFunction, /contextmenu/);
-  assert.match(css, /\.pf2e-tokener-actor-sheet-image-host\s*\{/);
-  assert.match(css, /\.pf2e-tokener-actor-sheet-button\s*\{/);
-  const buttonRule = css.match(/\n\.pf2e-tokener-actor-sheet-button\s*\{([^}]*)\}/)[1];
-  assert.match(buttonRule, /bottom:\s*4px;/);
-  assert.match(buttonRule, /left:\s*var\(--pf2e-tokener-sheet-button-left, 4px\);/);
-  assert.doesNotMatch(buttonRule, /top:/);
-  assert.match(
-    css,
-    /@media \(hover: hover\) \{\s*\.pf2e-tokener-actor-sheet-image-host:not\(:hover, :focus-within\)\s*> \.pf2e-tokener-actor-sheet-button \{\s*opacity: 0;/,
-  );
+test('actor sheet Tokener buttons live in the title bar, not on the portrait', () => {
+  const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('../scripts/actor-entry.js'), /image-container|data-edit="img"/);
+  assert.doesNotMatch(read('../styles/pf2e-tokener.css'), /actor-sheet-image-host/);
 });
 
 test('favorite candidate helper toggles ids and filters candidates', async () => {
@@ -3596,51 +3577,37 @@ test('Token HUD button renders for players who can update the token when enabled
   }
 });
 
-function renderPlayerActorSheet({ allowed, owner }) {
+function getSheetHeader(add, { user, allowed = true, actor, app = { actor }, list = [] }) {
   const previousGame = globalThis.game;
-  const host = createFakeElement();
-  const image = createFakeElement();
-  const root = createFakeElement();
-  const addedClasses = [];
-  const actor = {
-    canUserModify: (user, action) => owner && user.id === 'player1' && action === 'update',
-  };
-
   try {
-    globalThis.game = {
-      user: { id: 'player1', isGM: false, can: () => false },
-      settings: { get: () => allowed },
-    };
-    root.ownerDocument = { createElement: createFakeElement };
-    root.querySelector = () => image;
-    image.closest = () => host;
-    host.querySelector = () => null;
-    host.classList = {
-      add: (className) => addedClasses.push(className),
-    };
-
-    renderActorSheetTokenerEntry({ actor }, root);
-
-    return {
-      addedClasses,
-      shown: host.children.some((child) =>
-        child.className.includes('pf2e-tokener-actor-sheet-button'),
-      ),
-    };
+    globalThis.game = { user, settings: { get: () => allowed } };
+    add(app, list);
+    return list;
   } finally {
     globalThis.game = previousGame;
   }
 }
 
+function getPlayerSheetButtons({ allowed, owner }) {
+  return getSheetHeader(addActorSheetHeaderButtons, {
+    user: { id: 'player1', isGM: false, can: () => false },
+    allowed,
+    actor: {
+      canUserModify: (user, action) => owner && user.id === 'player1' && action === 'update',
+    },
+  }).map((button) => button.class);
+}
+
 test('actor sheet Tokener button shows for player-owned actors when player access is on', () => {
-  const result = renderPlayerActorSheet({ allowed: true, owner: true });
-  assert.deepEqual(result.addedClasses, ['pf2e-tokener-actor-sheet-image-host']);
-  assert.equal(result.shown, true);
+  // This player cannot upload files, so the Token Creator button stays out.
+  assert.deepEqual(getPlayerSheetButtons({ allowed: true, owner: true }), [
+    'pf2e-tokener-sheet-open',
+  ]);
 });
 
 test('actor sheet Tokener button stays hidden for players without access or ownership', () => {
-  assert.equal(renderPlayerActorSheet({ allowed: false, owner: true }).shown, false);
-  assert.equal(renderPlayerActorSheet({ allowed: true, owner: false }).shown, false);
+  assert.deepEqual(getPlayerSheetButtons({ allowed: false, owner: true }), []);
+  assert.deepEqual(getPlayerSheetButtons({ allowed: true, owner: false }), []);
 });
 
 test('actor directory Tokener listener stays GM-only', () => {
@@ -4224,9 +4191,8 @@ test('ready hook no longer skips non-PF2e systems', () => {
     /hooks\.once\('ready', async \(\) => \{[\s\S]*?await rebuildIndex\(\)/,
   );
   assert.match(script, /installApi\(\);/);
-  assert.match(script, /'renderActorSheet'/);
-  assert.match(script, /hooks\.on\(hook, renderActorSheetTokenerEntry\)/);
-  assert.match(script, /'renderNPCSheetPF2e'/);
+  assert.match(script, /hooks\.on\('getActorSheetHeaderButtons', addActorSheetHeaderButtons\)/);
+  assert.match(script, /hooks\.on\('getHeaderControlsActorSheetV2', addActorSheetHeaderControls\)/);
   assert.match(script, /hooks\.on\('renderActorDirectory', renderActorDirectoryTokenerEntry\)/);
 });
 
@@ -5140,29 +5106,41 @@ test('revert state captures and restores ring.effects', () => {
   assert.equal(bare.token.ring.effects, 1);
 });
 
-test('actor sheet adds a Create token image button beside Tokener when the creator is allowed', () => {
-  const previousGame = globalThis.game;
-  const render = (user) => {
-    const host = createFakeElement();
-    const image = createFakeElement();
-    const root = createFakeElement();
-    root.ownerDocument = { createElement: createFakeElement };
-    root.querySelector = () => image;
-    image.closest = () => host;
-    host.classList = { add: () => {} };
-    globalThis.game = { user, settings: { get: () => true } };
-    renderActorSheetTokenerEntry({ actor: { isOwner: true } }, root);
-    return host.children.map((child) => child.className);
-  };
-  try {
-    const gm = render({ id: 'gm', isGM: true });
-    assert.deepEqual(gm, [
-      'pf2e-tokener-actor-sheet-button',
-      'pf2e-tokener-actor-sheet-button pf2e-tokener-actor-sheet-create',
-    ]);
-  } finally {
-    globalThis.game = previousGame;
-  }
+test('actor sheet title bar puts Tokener and Create token before the existing buttons', () => {
+  const user = { id: 'gm', isGM: true };
+  const actor = { isOwner: true };
+  const close = { class: 'close' };
+
+  const buttons = getSheetHeader(addActorSheetHeaderButtons, { user, actor, list: [close] });
+  assert.deepEqual(
+    buttons.map((button) => button.class),
+    ['pf2e-tokener-sheet-open', 'pf2e-tokener-sheet-create', 'close'],
+  );
+  assert.deepEqual(
+    buttons.slice(0, 2).map((button) => [button.label, button.tooltip, typeof button.onclick]),
+    [
+      ['Tokener', 'Open Tokener', 'function'],
+      ['Create token', 'Create token image', 'function'],
+    ],
+  );
+
+  // A second hook call for the same sheet adds nothing.
+  getSheetHeader(addActorSheetHeaderButtons, { user, actor, list: buttons });
+  assert.equal(buttons.length, 3);
+});
+
+test('ApplicationV2 actor sheets get the same entries as header controls', () => {
+  const user = { id: 'gm', isGM: true };
+  // An ApplicationV2 sheet carries its actor as the document.
+  const app = { document: { isOwner: true } };
+  const controls = getSheetHeader(addActorSheetHeaderControls, { user, app });
+  assert.deepEqual(
+    controls.map((control) => [control.action, control.label, typeof control.onClick]),
+    [
+      ['pf2e-tokener-sheet-open', 'Tokener', 'function'],
+      ['pf2e-tokener-sheet-create', 'Create token', 'function'],
+    ],
+  );
 });
 
 test('a sheet opened from a token on the canvas acts on that token, not only the actor', async () => {

@@ -1,5 +1,9 @@
 import { MODULE_ID } from './constants.js';
-import { renderActorDirectoryTokenerEntry, renderActorSheetTokenerEntry } from './actor-entry.js';
+import {
+  addActorSheetHeaderButtons,
+  addActorSheetHeaderControls,
+  renderActorDirectoryTokenerEntry,
+} from './actor-entry.js';
 import { registerCustomFolderSettings } from './custom-folders.js';
 import { registerFavoriteSettings } from './favorites.js';
 import { installApi, warmIndexInBackground } from './foundry-index.js';
@@ -19,11 +23,12 @@ import { registerTokenCreatorSettings, syncCreatedTokenSubjectPath } from './tok
 
 export { MODULE_ID } from './constants.js';
 export {
+  addActorSheetHeaderButtons,
+  addActorSheetHeaderControls,
   createActorTokenDocument,
   getSheetTokenerDocument,
   openTokenPickerForActor,
   renderActorDirectoryTokenerEntry,
-  renderActorSheetTokenerEntry,
 } from './actor-entry.js';
 export {
   buildActorUpdate,
@@ -163,21 +168,6 @@ export {
   normalizeSystemPackKey,
 } from './system-profile.js';
 
-const ACTOR_SHEET_RENDER_HOOKS = [
-  'renderActorSheet',
-  'renderActorSheetPF2e',
-  'renderCreatureSheetPF2e',
-  'renderCharacterSheetPF2e',
-  'renderNPCSheetPF2e',
-  'renderSimpleNPCSheet',
-  'renderHazardSheetPF2e',
-  'renderLootSheetPF2e',
-  'renderFamiliarSheetPF2e',
-  'renderVehicleSheetPF2e',
-  'renderPartySheetPF2e',
-  'renderArmySheetPF2e',
-];
-
 function registerFoundryIntegration() {
   const hooks = globalThis.Hooks;
   if (!hooks || typeof hooks.once !== 'function') return;
@@ -204,9 +194,9 @@ function registerFoundryIntegration() {
     registerLookRedraw(hooks);
     registerTopDownLayering(hooks);
     registerRingVideoPlayback(hooks);
-    for (const hook of ACTOR_SHEET_RENDER_HOOKS) {
-      hooks.on(hook, renderActorSheetTokenerEntry);
-    }
+    // Fired for every sheet that extends Foundry's base actor sheets, whatever the system.
+    hooks.on('getActorSheetHeaderButtons', addActorSheetHeaderButtons);
+    hooks.on('getHeaderControlsActorSheetV2', addActorSheetHeaderControls);
     hooks.on('renderActorDirectory', renderActorDirectoryTokenerEntry);
     // Build (or load from cache) the art index while the world is idle, never blocking startup.
     if (canUseTokener()) warmIndexInBackground();

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Actor sheets: the Tokener and Create token buttons moved from the portrait to the sheet's title bar, so they no longer cover the art or clash with other modules' portrait buttons. Narrow sheets show them as icons; sheets built on Foundry's newer window style list them in the title bar menu.
+
 ## 3.4.5 - 2026-12-27
 
 ### Changed

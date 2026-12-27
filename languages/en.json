@@ -1,6 +1,8 @@
 {
   "PF2ETokener.HUD.Tooltip": "Tokener",
   "PF2ETokener.HUD.RevertButtonTooltip": "Tokener - right-click to revert last change.",
+  "PF2ETokener.HUD.ActorSheetButton": "Tokener",
+  "PF2ETokener.HUD.ActorSheetCreate": "Create token",
   "PF2ETokener.HUD.ActorSheetButtonTooltip": "Open Tokener",
   "PF2ETokener.HUD.ActorSheetCreateTooltip": "Create token image",
   "PF2ETokener.HUD.SearchPlaceholder": "Search tokens",
@@ -120,7 +122,7 @@
   "PF2ETokener.Settings.PickerGridSize.Name": "Token browser grid size",
   "PF2ETokener.Settings.PickerGridSize.Hint": "Client-side default thumbnail size for the Tokener browser.",
   "PF2ETokener.Settings.PlayerOwned.Name": "Allow player-owned token access",
-  "PF2ETokener.Settings.PlayerOwned.Hint": "Let players open Tokener from the Token HUD for tokens they can update, and from the sheet image of actors they own. The actor directory stays GM-only.",
+  "PF2ETokener.Settings.PlayerOwned.Hint": "Let players open Tokener from the Token HUD for tokens they can update, and from the sheet title bar of actors they own. The actor directory stays GM-only.",
   "PF2ETokener.Creator.Title": "Token Creator",
   "PF2ETokener.Creator.Open": "Create token",
   "PF2ETokener.Creator.OpenTooltip": "Make a new token from any image, with automatic background removal.",

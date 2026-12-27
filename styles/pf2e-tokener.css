@@ -77,56 +77,20 @@
   box-shadow: 0 0 6px rgba(214, 181, 109, 0.7);
 }
 
-.pf2e-tokener-actor-sheet-image-host {
-  position: relative;
+/* On a narrow actor sheet, Tokener's title bar buttons drop their labels and keep the tooltips. */
+.window-header:has(> .pf2e-tokener-sheet-open) {
+  container: pf2e-tokener-sheet-header / inline-size;
 }
 
-.pf2e-tokener-actor-sheet-button {
-  position: absolute;
-  bottom: 4px;
-  left: var(--pf2e-tokener-sheet-button-left, 4px);
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  padding: 0;
-  color: var(--color-text-light-highlight, #f5f2e8);
-  background: rgba(15, 18, 22, 0.78);
-  border: 1px solid rgba(245, 242, 232, 0.7);
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-}
-
-.pf2e-tokener-actor-sheet-button:hover,
-.pf2e-tokener-actor-sheet-button:focus-visible {
-  background: rgba(31, 77, 101, 0.95);
-  border-color: rgba(143, 185, 214, 0.95);
-}
-
-/* Create token image sits just right of the Tokener button. */
-.pf2e-tokener-actor-sheet-button.pf2e-tokener-actor-sheet-create {
-  left: calc(var(--pf2e-tokener-sheet-button-left, 4px) + 32px);
-}
-
-/* Hazard sheets hang their edit-mode button over the portrait's bottom-left corner. */
-.pf2e-tokener-actor-sheet-image-host:has(> .edit-mode-button) {
-  --pf2e-tokener-sheet-button-left: 14px;
-}
-
-/* Keep the art clear until the portrait is hovered; touch screens always show the buttons. */
-@media (hover: hover) {
-  .pf2e-tokener-actor-sheet-image-host:not(:hover, :focus-within)
-    > .pf2e-tokener-actor-sheet-button {
-    opacity: 0;
+@container pf2e-tokener-sheet-header (max-width: 640px) {
+  .header-button:is(.pf2e-tokener-sheet-open, .pf2e-tokener-sheet-create) {
+    font-size: 0;
   }
-}
 
-.pf2e-tokener-actor-sheet-button i {
-  margin: 0;
-  line-height: 1;
+  .header-button:is(.pf2e-tokener-sheet-open, .pf2e-tokener-sheet-create) > i {
+    margin: 0;
+    font-size: var(--font-size-14, 14px);
+  }
 }
 
 #token-hud .pf2e-tokener-panel {
