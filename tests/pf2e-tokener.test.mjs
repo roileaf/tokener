@@ -2655,7 +2655,7 @@ test('actor picker proxy writes token updates through the actor prototype token'
   ]);
 });
 
-test('actor sheet Tokener entry renders a top-left image button instead of right-click hook', () => {
+test('actor sheet Tokener entry renders bottom-left hover buttons instead of right-click hook', () => {
   const actorEntry = fs.readFileSync(new URL('../scripts/actor-entry.js', import.meta.url), 'utf8');
   const sheetFunction = actorEntry.slice(
     actorEntry.indexOf('export function renderActorSheetTokenerEntry'),
@@ -2671,8 +2671,14 @@ test('actor sheet Tokener entry renders a top-left image button instead of right
   assert.doesNotMatch(sheetFunction, /contextmenu/);
   assert.match(css, /\.pf2e-tokener-actor-sheet-image-host\s*\{/);
   assert.match(css, /\.pf2e-tokener-actor-sheet-button\s*\{/);
-  assert.match(css, /top:\s*4px;/);
-  assert.match(css, /left:\s*4px;/);
+  const buttonRule = css.match(/\n\.pf2e-tokener-actor-sheet-button\s*\{([^}]*)\}/)[1];
+  assert.match(buttonRule, /bottom:\s*4px;/);
+  assert.match(buttonRule, /left:\s*var\(--pf2e-tokener-sheet-button-left, 4px\);/);
+  assert.doesNotMatch(buttonRule, /top:/);
+  assert.match(
+    css,
+    /@media \(hover: hover\) \{\s*\.pf2e-tokener-actor-sheet-image-host:not\(:hover, :focus-within\)\s*> \.pf2e-tokener-actor-sheet-button \{\s*opacity: 0;/,
+  );
 });
 
 test('favorite candidate helper toggles ids and filters candidates', async () => {

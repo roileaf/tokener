@@ -83,8 +83,8 @@
 
 .pf2e-tokener-actor-sheet-button {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  bottom: 4px;
+  left: var(--pf2e-tokener-sheet-button-left, 4px);
   z-index: 20;
   display: grid;
   place-items: center;
@@ -108,7 +108,20 @@
 
 /* Create token image sits just right of the Tokener button. */
 .pf2e-tokener-actor-sheet-button.pf2e-tokener-actor-sheet-create {
-  left: 36px;
+  left: calc(var(--pf2e-tokener-sheet-button-left, 4px) + 32px);
+}
+
+/* Hazard sheets hang their edit-mode button over the portrait's bottom-left corner. */
+.pf2e-tokener-actor-sheet-image-host:has(> .edit-mode-button) {
+  --pf2e-tokener-sheet-button-left: 14px;
+}
+
+/* Keep the art clear until the portrait is hovered; touch screens always show the buttons. */
+@media (hover: hover) {
+  .pf2e-tokener-actor-sheet-image-host:not(:hover, :focus-within)
+    > .pf2e-tokener-actor-sheet-button {
+    opacity: 0;
+  }
 }
 
 .pf2e-tokener-actor-sheet-button i {

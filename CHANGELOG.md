@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Actor sheets: the Tokener buttons moved to the bottom-left of the portrait and show only while you hover it, so they no longer cover the art. Touch screens always show them. (#6)
+
 ## 3.4.4 - 2026-12-16
 
 ### Changed
