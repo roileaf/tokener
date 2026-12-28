@@ -407,6 +407,13 @@
             type='button'
             class='pf2e-tokener-creator-button'
             data-token-only
+            data-creator-action='current-token'
+            data-tooltip='{{labels.currentTokenTooltip}}'
+          ><i class='fas fa-circle-user'></i> {{labels.currentToken}}</button>
+          <button
+            type='button'
+            class='pf2e-tokener-creator-button'
+            data-token-only
             data-creator-action='token-from-portrait'
             data-tooltip='{{labels.fromPortraitTooltip}}'
           ><i class='fas fa-image-portrait'></i> {{labels.fromPortrait}}</button>
@@ -436,7 +443,7 @@
             data-tooltip='{{labels.openProjectTooltip}}'
           ><i class='fas fa-folder-tree'></i> {{labels.openProject}}</button>
         </div>
-        <input type='file' name='upload' accept='image/*' hidden />
+        <input type='file' name='upload' accept='image/*,video/webm,.webm' hidden />
       </section>
 
       <section

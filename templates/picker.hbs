@@ -235,12 +235,24 @@
                       </button>
                     {{/if}}
                     {{#if previewSrc}}
-                      <img
-                        loading='lazy'
-                        src='{{previewSrc}}'
-                        data-preview-src='{{previewSrc}}'
-                        alt=''
-                      />
+                      {{#if isVideoPreview}}
+                        <video
+                          src='{{previewSrc}}'
+                          data-preview-src='{{previewSrc}}'
+                          muted
+                          autoplay
+                          loop
+                          playsinline
+                          preload='metadata'
+                        ></video>
+                      {{else}}
+                        <img
+                          loading='lazy'
+                          src='{{previewSrc}}'
+                          data-preview-src='{{previewSrc}}'
+                          alt=''
+                        />
+                      {{/if}}
                     {{/if}}
                     <div class='pf2e-tokener-badge'>{{currentLabel}}</div>
                     <div
@@ -271,7 +283,13 @@
                           data-tooltip='{{previewLabel}}'
                           data-tooltip-direction='UP'
                         >
-                          {{#if previewSrc}}<img loading='lazy' src='{{previewSrc}}' alt='' />{{/if}}
+                          {{#if previewSrc}}
+                            {{#if isVideoPreview}}
+                              <video src='{{previewSrc}}' muted autoplay loop playsinline preload='metadata'></video>
+                            {{else}}
+                              <img loading='lazy' src='{{previewSrc}}' alt='' />
+                            {{/if}}
+                          {{/if}}
                         </button>
                         <div class='pf2e-tokener-detail-text'>
                           <span class='pf2e-tokener-detail-name'>{{label}}</span>

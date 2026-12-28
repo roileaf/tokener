@@ -64,6 +64,7 @@ import { getTagFilterOptions, getTagGroupSearchState, isTagOptionSearchMatch } f
 import { canUseTokenCreator, openTokenCreator } from './token-creator.js';
 import {
   getDocumentActor,
+  isVideoPath,
   labelFromPath,
   localize,
   normalizeLabel,
@@ -705,28 +706,50 @@ async function handlePickerKeyDown(app, event) {
 }
 
 function handlePickerImageError(app, event) {
-  const image = matchesTarget(event.target, '.pf2e-tokener-card img') ? event.target : null;
-  if (!image) return;
+  const media = matchesTarget(event.target, '.pf2e-tokener-card img, .pf2e-tokener-card video')
+    ? event.target
+    : null;
+  if (!media) return;
 
-  const card = closestTarget(image, '.pf2e-tokener-card');
+  const card = closestTarget(media, '.pf2e-tokener-card');
   const candidate = app._candidateMap.get(card?.dataset?.candidateId);
   if (!card || !candidate) return;
 
-  const failedSources = getFailedPreviewSources(image);
-  failedSources.add(normalizePath(image.dataset.previewSrc || image.getAttribute?.('src')).trim());
+  const failedSources = getFailedPreviewSources(media);
+  failedSources.add(normalizePath(media.dataset.previewSrc || media.getAttribute?.('src')).trim());
   const availableCandidate = removeFailedCandidateSources(candidate, failedSources);
   app._candidateMap.set(card.dataset.candidateId, availableCandidate);
   syncCardActions(card, availableCandidate);
 
   const nextPreviewSrc = getCandidatePreviewSources(availableCandidate)[0];
-  image.dataset.failedSources = [...failedSources].join('\n');
   if (nextPreviewSrc) {
-    image.dataset.previewSrc = nextPreviewSrc;
-    image.src = nextPreviewSrc;
+    const wantsVideo = isVideoPath(nextPreviewSrc);
+    const isVideo = media.tagName === 'VIDEO';
+    if (wantsVideo !== isVideo && typeof globalThis.document?.createElement === 'function') {
+      const replacement = globalThis.document.createElement(wantsVideo ? 'video' : 'img');
+      if (wantsVideo) {
+        replacement.muted = true;
+        replacement.autoplay = true;
+        replacement.loop = true;
+        replacement.playsInline = true;
+        replacement.preload = 'metadata';
+      } else {
+        replacement.loading = 'lazy';
+        replacement.alt = '';
+      }
+      replacement.dataset.failedSources = [...failedSources].join('\n');
+      replacement.dataset.previewSrc = nextPreviewSrc;
+      replacement.src = nextPreviewSrc;
+      media.replaceWith?.(replacement);
+      return;
+    }
+    media.dataset.failedSources = [...failedSources].join('\n');
+    media.dataset.previewSrc = nextPreviewSrc;
+    media.src = nextPreviewSrc;
     return;
   }
 
-  image.remove?.();
+  media.remove?.();
   card.classList.add('has-no-preview', 'is-unavailable');
 }
 
@@ -1289,6 +1312,7 @@ function prepareCandidateView(candidate, app, viewId, favoriteIds = new Set()) {
       : localize('HUD.AddFavorite', 'Add favorite'),
     hasMatchedTags: Array.isArray(candidate.matchedTags) && candidate.matchedTags.length > 0,
     hasPreview: hasPreview,
+    isVideoPreview: isVideoPath(previewSrc),
     previewSrc: previewSrc,
     cardTooltip: getCandidateCardTooltip(candidate),
     imageTagsTooltip: localize('HUD.EditCustomImageTags', 'Edit image tags'),
@@ -1325,7 +1349,7 @@ function prepareScaleControlViews(candidate, tokenDocument) {
   const controls = [
     prepareScaleControlView(SCALE_TARGET_TOKEN, getCandidateLinkedScale(candidate, tokenDocument)),
   ];
-  if (hasDynamicRingScaleControl(candidate)) {
+  if (hasDynamicRingScaleControl(candidate, tokenDocument)) {
     controls.push(
       prepareScaleControlView(
         SCALE_TARGET_RING,
@@ -1359,8 +1383,12 @@ function prepareScaleControlView(target, scale) {
   };
 }
 
-function hasDynamicRingScaleControl(candidate) {
-  return Boolean(candidate?.subjectSrc || candidate?.ringFromToken);
+function hasDynamicRingScaleControl(candidate, tokenDocument) {
+  return Boolean(
+    candidate?.subjectSrc ||
+    candidate?.ringFromToken ||
+    (isVideoPath(candidate?.tokenSrc) && readDocumentValue(tokenDocument, 'ring.enabled')),
+  );
 }
 
 function getCandidateLinkedScale(candidate, tokenDocument) {

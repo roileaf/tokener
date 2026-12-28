@@ -27,6 +27,7 @@ import { loadComposeRankingModel, rerankComposeCandidates } from './compose-ai-r
 import {
   DEFAULT_BACKGROUND_FEATHER,
   DEFAULT_BACKGROUND_TOLERANCE,
+  getBorderPalette,
   getFillRegion,
   removeImageBackground,
 } from './background-removal.js';
@@ -204,7 +205,14 @@ import {
   rollVariants,
   stepLayerInStack,
 } from './token-layers.js';
-import { clamp, getDocumentActor, localize, normalizeHudElement, numberOr } from './utils.js';
+import {
+  clamp,
+  getDocumentActor,
+  isVideoPath,
+  localize,
+  normalizeHudElement,
+  numberOr,
+} from './utils.js';
 
 const CREATOR_TEMPLATE = 'modules/pf2e-tokener/templates/token-creator.hbs';
 const WORKING_MAX_SIZE = 1024;
@@ -681,10 +689,16 @@ export function getTokenCreatorApplicationClass() {
         this._initialSourceRequested = true;
         // A token made in the creator reopens its saved project instead of starting over.
         const project = shouldLoadProject(this.tokenDocument);
+        const tokenSrc =
+          this.tokenDocument?._source?.texture?.src ?? this.tokenDocument?.texture?.src;
         const portrait = getDocumentActor(this.tokenDocument)?.img;
         if (project) void loadCreatorProject(this, project.path);
+        else if (tokenSrc && isVideoPath(tokenSrc) && !isDefaultArtwork(tokenSrc))
+          void loadCreatorSource(this, { path: tokenSrc });
         else if (portrait && !isDefaultArtwork(portrait))
           void loadCreatorSource(this, { path: portrait });
+        else if (tokenSrc && !isDefaultArtwork(tokenSrc))
+          void loadCreatorSource(this, { path: tokenSrc });
       } else {
         renderCreatorPreview(this);
       }
@@ -694,6 +708,8 @@ export function getTokenCreatorApplicationClass() {
       globalThis.cancelAnimationFrame?.(this._previewFrame);
       this._previewFrame = null;
       stopAnimationPlayback(this);
+      disposeVideoSource(this.workspaces?.token?.source?.video);
+      disposeVideoSource(this.workspaces?.portrait?.source?.video);
       globalThis.removeEventListener?.('paste', this._onPaste);
       globalThis.removeEventListener?.('keydown', this._onKeyDown, true);
       globalThis.removeEventListener?.('keyup', this._onKeyUp, true);
@@ -975,6 +991,11 @@ function prepareCreatorContext(app) {
       portraitTooltip: localize(
         'Creator.UsePortraitTooltip',
         "Load the actor's portrait image as the art.",
+      ),
+      currentToken: localize('Creator.UseToken', 'Current token'),
+      currentTokenTooltip: localize(
+        'Creator.UseTokenTooltip',
+        "Load the token's current image or WebM video as the art.",
       ),
       dropHint: localize(
         'Creator.DropHint',
@@ -2234,6 +2255,11 @@ async function handleCreatorClick(app, event) {
       if (portrait) await loadCreatorSource(app, { path: portrait });
       return;
     }
+    case 'current-token': {
+      const tokenSrc = app.tokenDocument?._source?.texture?.src ?? app.tokenDocument?.texture?.src;
+      if (tokenSrc) await loadCreatorSource(app, { path: tokenSrc });
+      return;
+    }
     case 'mask-move':
       setMaskTool(app, null);
       return;
@@ -2404,8 +2430,8 @@ async function handleCreatorPaste(app, event) {
 
 async function handleCreatorDrop(app, event) {
   event.preventDefault();
-  const file = [...(event.dataTransfer?.files ?? [])].find((entry) =>
-    entry.type?.startsWith('image/'),
+  const file = [...(event.dataTransfer?.files ?? [])].find(
+    (entry) => entry.type?.startsWith('image/') || isVideoFile(entry),
   );
   if (file) {
     await loadCreatorSource(app, { file });
@@ -2422,7 +2448,7 @@ function readDroppedImagePath(dataTransfer) {
     const data = JSON.parse(text);
     return data?.texture?.src ?? data?.src ?? data?.img ?? '';
   } catch {
-    return /\.(avif|webp|png|jpe?g|gif)(\?.*)?$/i.test(text) ? text : '';
+    return /\.(avif|webp|png|jpe?g|gif|webm)(\?.*)?$/i.test(text) ? text : '';
   }
 }
 
@@ -2431,7 +2457,7 @@ function openCreatorFilePicker(app) {
   if (!FilePicker) return;
   const current = app.source?.path ?? getDocumentActor(app.tokenDocument)?.img ?? '';
   new FilePicker({
-    type: 'image',
+    type: 'imagevideo',
     current,
     callback: (path) => void loadCreatorSource(app, { path }),
   }).render(true);
@@ -3906,16 +3932,37 @@ function openProjectFilePicker(app) {
 async function loadCreatorSource(app, { path, file }) {
   // An image picked while a project is still opening wins over that project.
   app._projectLoadToken = (app._projectLoadToken ?? 0) + 1;
+  const loadToken = (app._sourceLoadToken = (app._sourceLoadToken ?? 0) + 1);
   // The Top-down tab's image is made from the portrait image, never loaded.
   if (app.editTarget === 'topdown') setEditTarget(app, 'portrait');
   if (app.workspace === getPortraitWorkspace(app)) clearTopDown(app);
   setCreatorStatus(app, localize('Creator.Loading', 'Loading image...'));
   try {
-    const image = await loadImageElement(file ? URL.createObjectURL(file) : path, Boolean(file));
-    const canvas = drawToWorkingCanvas(image);
+    const isVideo = isVideoFile(file) || isVideoPath(path);
+    let canvas;
+    let video = null;
+    if (isVideo) {
+      const loaded = await loadVideoSource(
+        file ? URL.createObjectURL(file) : routeAssetPath(path),
+        { revoke: Boolean(file) },
+      );
+      if (loadToken !== app._sourceLoadToken) {
+        disposeVideoSource(loaded.video);
+        return;
+      }
+      video = loaded.video;
+      canvas = loaded.canvas;
+    } else {
+      const image = await loadImageElement(file ? URL.createObjectURL(file) : path, Boolean(file));
+      if (loadToken !== app._sourceLoadToken) return;
+      canvas = drawToWorkingCanvas(image);
+    }
     canvas.getContext('2d').getImageData(0, 0, 1, 1);
+    const previousVideo = app.source?.video;
+    if (previousVideo && previousVideo !== video) disposeVideoSource(previousVideo);
     app.source = {
       canvas,
+      video,
       path: file ? null : path,
       file: file ?? null,
       label: deriveSourceLabel(app, path, file),
@@ -3928,11 +3975,19 @@ async function loadCreatorSource(app, { path, file }) {
       app._maskVersion += 1;
       app.view = { zoom: 1, offsetX: 0, offsetY: 0 };
       clearAnimationPins(app);
+      if (video) {
+        app.animation = normalizeAnimation({
+          ...app.animation,
+          duration: clamp(Math.round(video.duration * 10) / 10, 0.5, 10),
+          fps: video.fps,
+        });
+      }
     }
     syncZoomInput(app);
     await updateCutout(app);
     if (app.workspace === getPortraitWorkspace(app)) void restoreTopDown(app);
   } catch (error) {
+    if (loadToken !== app._sourceLoadToken) return;
     console.error(`${MODULE_ID} | Failed to load token creator image`, error);
     app.source = null;
     app.cutout = null;
@@ -4024,9 +4079,15 @@ async function decodeProject(project, loadImage) {
   // The source file is unflipped; the saved flip is applied to it here. Masks and regions are
   // saved already flipped, so they are restored as they are.
   const loadSource = async (path, flip) => {
+    if (isVideoPath(path)) {
+      const loaded = await loadVideoSource(routeAssetPath(path));
+      const canvas = applyFlip(loaded.canvas, flip, createCanvas);
+      canvas.getContext('2d').getImageData(0, 0, 1, 1);
+      return { canvas, video: loaded.video };
+    }
     const canvas = drawToWorkingCanvas(await loadImage(path));
     canvas.getContext('2d').getImageData(0, 0, 1, 1);
-    return applyFlip(canvas, flip, createCanvas);
+    return { canvas: applyFlip(canvas, flip, createCanvas), video: null };
   };
   // Masks and regions are stored at source resolution; drawing them at the source size keeps
   // them aligned even if a mask was saved at a slightly different working size.
@@ -4039,20 +4100,22 @@ async function decodeProject(project, loadImage) {
   };
   const loadWorkspace = async (workspace, shared) => {
     const flip = normalizeFlip(workspace.flip);
-    const canvas =
+    const sameAsShared =
       shared &&
       workspace.sourcePath === shared.path &&
       flip.x === shared.flip.x &&
-      flip.y === shared.flip.y
-        ? shared.canvas
-        : await loadSource(workspace.sourcePath, flip);
+      flip.y === shared.flip.y;
+    const loaded = sameAsShared
+      ? { canvas: shared.canvas, video: shared.video }
+      : await loadSource(workspace.sourcePath, flip);
     return {
       path: workspace.sourcePath,
       flip,
-      canvas,
-      popOutMask: await loadMask(workspace.popOutMask, canvas),
-      keep: await loadMask(workspace.cleanup.keep, canvas),
-      remove: await loadMask(workspace.cleanup.remove, canvas),
+      canvas: loaded.canvas,
+      video: loaded.video,
+      popOutMask: await loadMask(workspace.popOutMask, loaded.canvas),
+      keep: await loadMask(workspace.cleanup.keep, loaded.canvas),
+      remove: await loadMask(workspace.cleanup.remove, loaded.canvas),
     };
   };
   const token = await loadWorkspace(project.token);
@@ -4076,6 +4139,7 @@ function applyLoadedProject(app, { project, token, portrait, regions }) {
     ...createWorkspace(),
     source: sharedSource ?? {
       canvas: loaded.canvas,
+      video: loaded.video ?? null,
       path: loaded.path,
       file: null,
       label,
@@ -4114,6 +4178,121 @@ function applyLoadedProject(app, { project, token, portrait, regions }) {
   clearEffectCaches();
   app._previewBend = null;
   syncZoomInput(app);
+}
+
+const VIDEO_SOURCE_DEFAULT_FPS = 24;
+const VIDEO_SOURCE_MAX_FRAMES = 120;
+const VIDEO_LOAD_TIMEOUT_MS = 15000;
+const VIDEO_SEEK_TIMEOUT_MS = 1500;
+
+function isVideoFile(file) {
+  if (!file) return false;
+  return Boolean(file.type?.startsWith('video/') || isVideoPath(file.name));
+}
+
+function waitForVideoEvent(video, event, timeoutMs = VIDEO_LOAD_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    const cleanup = () => {
+      if (timer !== null) clearTimeout(timer);
+      video.removeEventListener(event, done);
+      video.removeEventListener('error', fail);
+    };
+    const done = () => {
+      cleanup();
+      resolve();
+    };
+    const fail = () => {
+      cleanup();
+      reject(new Error(`Failed to load video ${video.src}`));
+    };
+    timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, timeoutMs);
+    video.addEventListener(event, done);
+    video.addEventListener('error', fail);
+  });
+}
+
+async function seekVideoFrame(video, targetTime) {
+  const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+  const clamped =
+    duration > 0 ? Math.min(Math.max(0, targetTime), Math.max(0, duration - 0.001)) : 0;
+  if (Math.abs((video.currentTime || 0) - clamped) < 0.001) return;
+  const wait = waitForVideoEvent(video, 'seeked', VIDEO_SEEK_TIMEOUT_MS);
+  video.currentTime = clamped;
+  if (!video.seeking) return;
+  await wait;
+}
+
+function disposeVideoSource(video) {
+  if (!video) return;
+  try {
+    video.element?.pause?.();
+    video.element?.removeAttribute?.('src');
+    video.element?.load?.();
+  } catch {}
+  if (video.revoke && video.src) {
+    try {
+      URL.revokeObjectURL(video.src);
+    } catch {}
+  }
+}
+
+async function openVideoElement(src) {
+  const doc = globalThis.document;
+  if (!doc?.createElement) throw new Error('Cannot load video without a document.');
+  const video = doc.createElement('video');
+  video.muted = true;
+  video.loop = true;
+  video.preload = 'auto';
+  video.crossOrigin = 'anonymous';
+  video.playsInline = true;
+  video.src = src;
+  if (video.readyState < 2) await waitForVideoEvent(video, 'loadeddata', VIDEO_LOAD_TIMEOUT_MS);
+  if (video.readyState < 2) throw new Error(`Video did not load: ${src}`);
+  return video;
+}
+
+async function loadVideoSource(src, { revoke = false } = {}) {
+  let element = null;
+  try {
+    element = await openVideoElement(src);
+    const rawDuration = Number(element.duration);
+    const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 1;
+    const rawWidth = element.videoWidth || 512;
+    const rawHeight = element.videoHeight || 512;
+    const ratio = Math.min(1, WORKING_MAX_SIZE / Math.max(rawWidth, rawHeight));
+    const width = Math.max(1, Math.round(rawWidth * ratio));
+    const height = Math.max(1, Math.round(rawHeight * ratio));
+    const count = Math.min(
+      VIDEO_SOURCE_MAX_FRAMES,
+      Math.max(1, Math.round(duration * VIDEO_SOURCE_DEFAULT_FPS)),
+    );
+    const fps = Math.max(8, Math.min(VIDEO_SOURCE_DEFAULT_FPS, Math.round(count / duration)));
+    const canvas = createCanvas(width, height);
+    const context = canvas.getContext('2d');
+    context.drawImage(element, 0, 0, width, height);
+    const hasOpaqueBackdrop =
+      getBorderPalette(context.getImageData(0, 0, width, height)).length > 0;
+    return {
+      canvas,
+      video: {
+        src,
+        revoke,
+        duration,
+        fps,
+        width,
+        height,
+        element,
+        hasOpaqueBackdrop,
+      },
+    };
+  } catch (error) {
+    disposeVideoSource({ element, src, revoke });
+    throw error;
+  }
 }
 
 function loadImageElement(src, revoke) {
@@ -4278,6 +4457,7 @@ export function flipWorkspace(app, axis) {
   const { width, height } = previous.canvas;
   const source = {
     canvas: flip(previous.canvas),
+    video: previous.video ?? null,
     path: previous.path ?? null,
     file: previous.file ?? null,
     label: previous.label,
@@ -4736,7 +4916,7 @@ function drawCreatedToken(
   context,
   app,
   size,
-  { preview = false, bent = null, fade = false, layers = null } = {},
+  { preview = false, bent = null, frame = null, fade = false, layers = null } = {},
 ) {
   const options = app.creatorOptions;
   // The editing preview fades the creature while the background behind it is being placed.
@@ -4744,12 +4924,17 @@ function drawCreatedToken(
   // Procedural layers: the token's own, or a variant being shown as a thumbnail.
   const tokenLayers = layers ?? options.layers ?? [];
   // Animation frames redraw their bent canvases in place, so their creature layers are not kept.
-  const layerOptions = { createCanvas, cache: !bent };
+  const layerOptions = { createCanvas, cache: !bent && !frame };
   // A bent art canvas is already laid out in token space, so it draws at an identity layout.
-  const art = applyCreatureLayers(bent ? bent.art : app.cutout, tokenLayers, layerOptions);
-  const rawPopOut = bent ? bent.popOut : getPopOutImage(app);
+  const baseArt = bent ? bent.art : (frame?.cutout ?? app.cutout);
+  const art = applyCreatureLayers(baseArt, tokenLayers, layerOptions);
+  const rawPopOut = bent ? bent.popOut : frame ? (frame.popOutImage ?? null) : getPopOutImage(app);
   const popOutImage = rawPopOut ? applyCreatureLayers(rawPopOut, tokenLayers, layerOptions) : null;
-  const insideImage = bent ? (bent.background ?? null) : getInsideImage(app);
+  const insideImage = bent
+    ? (bent.background ?? null)
+    : frame
+      ? (frame.insideImage ?? null)
+      : getInsideImage(app);
   const view = bent
     ? { zoom: 1, offsetX: 0, offsetY: 0 }
     : { zoom: app.view.zoom, offsetX: app.view.offsetX * size, offsetY: app.view.offsetY * size };
@@ -5714,6 +5899,18 @@ function syncEffectControls(app) {
 function setAnimationTime(app, t) {
   const value = Number(t);
   app.animationTime = Number.isFinite(value) ? Math.min(0.999, Math.max(0, value)) : 0;
+  const video = hasSourceVideo(app) ? app.workspaces.token.source.video : null;
+  if (video?.element && !app.animationPlaying) {
+    const targetTime = app.animationTime * video.duration;
+    if (Math.abs((video.element.currentTime || 0) - targetTime) >= 0.005) {
+      const onSeeked = () => {
+        video.element.removeEventListener('seeked', onSeeked);
+        renderCreatorPreviewSoon(app);
+      };
+      video.element.addEventListener('seeked', onSeeked);
+      video.element.currentTime = targetTime;
+    }
+  }
   syncAnimationControls(app);
   renderCreatorPreview(app);
 }
@@ -6025,13 +6222,96 @@ async function confirmAutoAnimate() {
     : true;
 }
 
+function hasSourceVideo(app) {
+  return Boolean(app?.editTarget === 'token' && app.workspaces?.token?.source?.video?.src);
+}
+
+function drawVideoElementToCanvas(element, width, height, flip, targetCanvas = null) {
+  const raw = targetCanvas ?? createCanvas(width, height);
+  const context = raw.getContext('2d');
+  context.clearRect(0, 0, width, height);
+  context.drawImage(element, 0, 0, width, height);
+  return flip?.x || flip?.y ? applyFlip(raw, flip, createCanvas) : raw;
+}
+
+function buildVideoFrameCutout(
+  frame,
+  { backgroundMode, tolerance, feather, flip, cleanup, hasOpaqueBackdrop = true },
+) {
+  let base = frame;
+  if (backgroundMode === 'auto' && hasOpaqueBackdrop) {
+    const original = applyFlip(frame, flip, createCanvas);
+    const imageData = original.getContext('2d').getImageData(0, 0, original.width, original.height);
+    removeImageBackground(imageData, { tolerance, feather });
+    const removed = createCanvas(original.width, original.height);
+    removed.getContext('2d').putImageData(imageData, 0, 0);
+    base = applyFlip(removed, flip, createCanvas);
+  }
+  return applyCutoutTouchUps({
+    base,
+    source: frame,
+    keep: cleanup?.keep,
+    remove: cleanup?.remove,
+    createCanvas,
+  });
+}
+
+function captureLiveVideoFrame(app, workspace = app.workspaces.token) {
+  const video = workspace?.source?.video;
+  if (!video?.element || video.element.readyState < 2) {
+    return { frame: workspace?.source?.canvas ?? null, cutout: workspace?.cutout ?? null };
+  }
+  const { width, height } = video;
+  if (
+    !app._videoScratch ||
+    app._videoScratch.width !== width ||
+    app._videoScratch.height !== height
+  ) {
+    app._videoScratch = createCanvas(width, height);
+  }
+  const frame = drawVideoElementToCanvas(
+    video.element,
+    width,
+    height,
+    workspace.source.flip,
+    app._videoScratch,
+  );
+  const cutout = buildVideoFrameCutout(frame, {
+    backgroundMode: app.creatorOptions.backgroundMode,
+    tolerance: app.creatorOptions.tolerance,
+    feather: app.creatorOptions.feather,
+    flip: workspace.source.flip,
+    cleanup: workspace.cleanup,
+    hasOpaqueBackdrop: video.hasOpaqueBackdrop,
+  });
+  return { frame, cutout };
+}
+
+function getPopOutImageForCutout(app, cutout, popOutMask = app.popOutMask) {
+  if (!popOutMask || !cutout) return null;
+  if (cutout === app.cutout && popOutMask === app.popOutMask) return getPopOutImage(app);
+  const canvas = createCanvas(cutout.width, cutout.height);
+  const context = canvas.getContext('2d');
+  context.drawImage(cutout, 0, 0);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(popOutMask, 0, 0);
+  return canvas;
+}
+
 function startAnimationPlayback(app) {
   const requestFrame = globalThis.requestAnimationFrame;
   if (app.animationPlaying || !canEditPins(app) || typeof requestFrame !== 'function') return;
-  if (!hasActiveMotion(app.animation, app.effectRegions)) return;
+  if (!hasActiveMotion(app.animation, app.effectRegions) && !hasSourceVideo(app)) return;
   // Mask and touch-up tools edit the still art, so playing switches back to Move first.
   if (!canPlayWithTool(app.maskTool)) setMaskTool(app, null);
   app.animationPlaying = true;
+  const video = hasSourceVideo(app) ? app.workspaces.token.source.video : null;
+  if (video?.element) {
+    try {
+      video.element.currentTime = app.animationTime * video.duration;
+      void video.element.play?.().catch?.(() => {});
+    } catch {}
+  }
   let last = null;
   let lastDraw = null;
   const step = (now) => {
@@ -6081,6 +6361,7 @@ function stopAnimationPlayback(app) {
   if (app._animationFrame !== null && app._animationFrame !== undefined)
     globalThis.cancelAnimationFrame?.(app._animationFrame);
   app._animationFrame = null;
+  app.workspaces?.token?.source?.video?.element?.pause?.();
   if (wasPlaying) syncAnimationControls(app);
 }
 
@@ -6090,7 +6371,8 @@ function stopAnimationPlayback(app) {
  * under Move.
  */
 function shouldAnimatePreview(app) {
-  if (!isAnimatedTarget(app) || !app.cutout || !hasMotion(app.animation)) return false;
+  if (!isAnimatedTarget(app) || !app.cutout) return false;
+  if (!hasMotion(app.animation) && !hasSourceVideo(app)) return false;
   return shouldBendPreview({ maskTool: app.maskTool, pointerMode: app._pointer?.mode });
 }
 
@@ -6104,7 +6386,22 @@ function drawPreviewToken(context, app, size) {
     drawCreatedToken(context, app, size, { preview: true, fade: true });
     return;
   }
-  const popOutImage = isPopOutEnabled(app) ? getPopOutImage(app) : null;
+  const video = hasSourceVideo(app) ? app.workspaces.token.source.video : null;
+  const live = video ? captureLiveVideoFrame(app) : null;
+  const frameCutout = live ? live.cutout : app.cutout;
+  const popOutImage = isPopOutEnabled(app) ? getPopOutImageForCutout(app, frameCutout) : null;
+  const frameInside =
+    live && app.creatorOptions.originalInside
+      ? (live.frame ?? getInsideImage(app))
+      : getInsideImage(app);
+  if (!hasMotion(app.animation)) {
+    drawCreatedToken(context, app, size, {
+      preview: true,
+      fade: true,
+      frame: { cutout: frameCutout, popOutImage, insideImage: frameInside },
+    });
+    return;
+  }
   const regions = app.effectRegions ?? EMPTY_REGIONS;
   const key = {
     animation: app.animation,
@@ -6112,9 +6409,9 @@ function drawPreviewToken(context, app, size) {
     zoom: app.view.zoom,
     offsetX: app.view.offsetX,
     offsetY: app.view.offsetY,
-    cutout: app.cutout,
+    cutout: frameCutout,
     popOutImage,
-    background: getInsideImage(app),
+    background: frameInside,
     regions,
     size,
   };
@@ -6125,7 +6422,7 @@ function drawPreviewToken(context, app, size) {
     context,
     size,
     t: app.animationTime,
-    art: { cutout: app.cutout, popOutImage, background: key.background, regions },
+    art: { cutout: frameCutout, popOutImage, background: key.background, regions },
     view: app.view,
     animation: app.animation,
     createCanvas,
@@ -6242,7 +6539,7 @@ function syncAnimationControls(app) {
   getAnimationSection(app)?.setAttribute('data-available', available ? 'true' : 'false');
   const pin = getSelectedPin(app);
   const atKeyframe = Boolean(pin && getKeyframeAt(pin, app.animationTime, app.animation.mode));
-  const moving = hasActiveMotion(app.animation, app.effectRegions);
+  const moving = hasActiveMotion(app.animation, app.effectRegions) || hasSourceVideo(app);
   const enabled = available && Boolean(app.cutout) && !app.busy;
   syncFlipControls(app);
   syncEffectControls(app);
@@ -8699,12 +8996,13 @@ async function createTokenFromTarget(app, action, savedTarget) {
     const now = new Date();
     const label = tokenWorkspace.source.label;
     const size = app.creatorOptions.outputSize;
+    const sourceVideo = tokenWorkspace.source?.video?.src ? tokenWorkspace.source.video : null;
     const animated =
       getAnimatedSavePlan({
         animation: app.animation,
         canEncode: app.animationSupported,
         regions: app.effectRegions,
-      }) === 'animated';
+      }) === 'animated' || Boolean(sourceVideo && app.animationSupported);
     let tokenSrc;
     let stillSrc;
     if (animated) {
@@ -8737,7 +9035,7 @@ async function createTokenFromTarget(app, action, savedTarget) {
           }
         : undefined;
 
-    const portraitPlan = getPortraitSavePlan({
+    let portraitPlan = getPortraitSavePlan({
       action,
       edited: !isPortraitUnchanged(
         app.creatorOptions,
@@ -8747,6 +9045,8 @@ async function createTokenFromTarget(app, action, savedTarget) {
       sourcePath: portraitWorkspace.source?.path,
       hasFile: Boolean(portraitWorkspace.source?.file),
     });
+    if (portraitPlan === 'path' && isVideoPath(portraitWorkspace.source?.path))
+      portraitPlan = 'upload-source';
     let portraitEdited = portraitPlan === 'render';
     let portraitSrc;
     // Animate portrait: the shared image, bent like the token, saved as an animated WebP.
@@ -8954,9 +9254,16 @@ async function saveCreatorProject(state, { folder, tokenSrc }) {
   if (!state) throw new Error('No project snapshot.');
   const tokenFileName = String(tokenSrc).split('/').pop();
   const stem = tokenFileName.replace(/\.[^.]+$/, '');
-  const uploadSource = async (source, fileName) =>
-    source.path ||
-    uploadBlob(await canvasToBlob(getProjectSourceCanvas(source), 'image/png'), folder, fileName);
+  const uploadSource = async (source, fileName) => {
+    if (source.path) return source.path;
+    if (source.file && isVideoFile(source.file))
+      return uploadBlob(source.file, folder, fileName.replace(/\.png$/i, '.webm'));
+    return uploadBlob(
+      await canvasToBlob(getProjectSourceCanvas(source), 'image/png'),
+      folder,
+      fileName,
+    );
+  };
   const tokenPath = await uploadSource(state.token.source, `${stem}-source.png`);
   let portraitPath = null;
   if (state.portrait)
@@ -9016,24 +9323,44 @@ function copyCanvas(source) {
  * cut-out, pop-out image and options cannot change while frames render across yields.
  */
 function snapshotTokenAnimation(app) {
-  return withEditTarget(app, 'token', () => ({
-    snapshot: {
-      editTarget: 'token',
-      creatorOptions: { ...app.creatorOptions },
-      cutout: copyCanvas(app.cutout),
-      view: { ...app.view },
-      ringAssets: app.ringAssets,
-      _frameAssets: { ...app._frameAssets },
-      tokenDocument: app.tokenDocument,
-      popOutMask: null,
-      insideImage: getInsideImage(app) ? copyCanvas(getInsideImage(app)) : null,
-    },
-    popOutImage: isPopOutEnabled(app) ? copyCanvas(getPopOutImage(app)) : null,
-    regions: Object.fromEntries(
-      Object.entries(app.effectRegions ?? {}).map(([key, canvas]) => [key, copyCanvas(canvas)]),
-    ),
-    animation: structuredClone(app.animation),
-  }));
+  return withEditTarget(app, 'token', () => {
+    const tokenWorkspace = app.workspaces.token;
+    const video = tokenWorkspace.source?.video?.src
+      ? {
+          src: tokenWorkspace.source.video.src,
+          duration: tokenWorkspace.source.video.duration,
+          fps: tokenWorkspace.source.video.fps,
+          width: tokenWorkspace.source.video.width,
+          height: tokenWorkspace.source.video.height,
+          hasOpaqueBackdrop: Boolean(tokenWorkspace.source.video.hasOpaqueBackdrop),
+          flip: normalizeFlip(tokenWorkspace.source.flip),
+          cleanup: {
+            keep: copyCanvas(tokenWorkspace.cleanup?.keep),
+            remove: copyCanvas(tokenWorkspace.cleanup?.remove),
+          },
+        }
+      : null;
+    return {
+      snapshot: {
+        editTarget: 'token',
+        creatorOptions: { ...app.creatorOptions },
+        cutout: copyCanvas(app.cutout),
+        view: { ...app.view },
+        ringAssets: app.ringAssets,
+        _frameAssets: { ...app._frameAssets },
+        tokenDocument: app.tokenDocument,
+        popOutMask: null,
+        insideImage: getInsideImage(app) ? copyCanvas(getInsideImage(app)) : null,
+      },
+      video,
+      popOutMask: isPopOutEnabled(app) ? copyCanvas(app.popOutMask) : null,
+      popOutImage: isPopOutEnabled(app) ? copyCanvas(getPopOutImage(app)) : null,
+      regions: Object.fromEntries(
+        Object.entries(app.effectRegions ?? {}).map(([key, canvas]) => [key, copyCanvas(canvas)]),
+      ),
+      animation: structuredClone(app.animation),
+    };
+  });
 }
 
 /**
@@ -9042,29 +9369,85 @@ function snapshotTokenAnimation(app) {
  * `getAnimatedOutputSize`; the bitrate follows it. The status line counts the rendered frames.
  */
 async function encodeTokenAnimation(app, size) {
-  const { snapshot, popOutImage, regions, animation } = snapshotTokenAnimation(app);
+  const { snapshot, video, popOutMask, popOutImage, regions, animation } =
+    snapshotTokenAnimation(app);
   const clips = await loadAllClips(animation.effects);
-  const times = getFrameTimes(animation);
+  const hasEffectsOrPins = hasActiveMotion(animation, regions);
+  const pureVideo = Boolean(video && !hasEffectsOrPins);
+  const fps = pureVideo ? video.fps : animation.fps;
+  const durationMs = pureVideo ? video.duration * 1000 : animation.duration * 1000;
+  const frameCount = pureVideo
+    ? Math.min(VIDEO_SOURCE_MAX_FRAMES, Math.max(1, Math.round(video.duration * video.fps)))
+    : null;
+  const times = pureVideo
+    ? Array.from({ length: frameCount }, (_, index) => (index + 0.5) / frameCount)
+    : getFrameTimes(animation);
   const canvas = createCanvas(size, size);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   const frames = [];
-  for (const [index, t] of times.entries()) {
-    setCreatorStatus(app, getEncodingStatus(index, times.length));
-    context.clearRect(0, 0, size, size);
-    renderAnimationFrame({
-      context,
-      size,
-      t,
-      art: { cutout: snapshot.cutout, popOutImage, background: snapshot.insideImage, regions },
-      view: snapshot.view,
-      animation,
-      createCanvas,
-      drawFrame: (frameContext, bent) => drawCreatedToken(frameContext, snapshot, size, { bent }),
-      effectClip: getEffectClip(snapshot, size),
-      clips,
-    });
-    frames.push(context.getImageData(0, 0, size, size));
-    if ((index + 1) % ANIMATION_FRAMES_PER_YIELD === 0) await yieldToBrowser();
+  let exportVideo = null;
+  let videoScratch = null;
+  if (video) {
+    exportVideo = await openVideoElement(video.src);
+    videoScratch = createCanvas(video.width, video.height);
+  }
+  try {
+    for (const [index, t] of times.entries()) {
+      setCreatorStatus(app, getEncodingStatus(index, times.length));
+      context.clearRect(0, 0, size, size);
+      let frameCutout = snapshot.cutout;
+      let framePopOut = popOutImage;
+      let frameInside = snapshot.insideImage;
+      if (video && exportVideo) {
+        await seekVideoFrame(exportVideo, (t - Math.floor(t)) * video.duration);
+        const rawFrame = drawVideoElementToCanvas(
+          exportVideo,
+          video.width,
+          video.height,
+          video.flip,
+          videoScratch,
+        );
+        frameCutout = buildVideoFrameCutout(rawFrame, {
+          backgroundMode: snapshot.creatorOptions.backgroundMode,
+          tolerance: snapshot.creatorOptions.tolerance,
+          feather: snapshot.creatorOptions.feather,
+          flip: video.flip,
+          cleanup: video.cleanup,
+          hasOpaqueBackdrop: video.hasOpaqueBackdrop,
+        });
+        framePopOut = popOutMask
+          ? getPopOutImageForCutout(snapshot, frameCutout, popOutMask)
+          : popOutImage;
+        frameInside = snapshot.creatorOptions.originalInside ? rawFrame : snapshot.insideImage;
+      }
+      if (pureVideo) {
+        drawCreatedToken(context, snapshot, size, {
+          frame: { cutout: frameCutout, popOutImage: framePopOut, insideImage: frameInside },
+        });
+      } else {
+        renderAnimationFrame({
+          context,
+          size,
+          t,
+          art: { cutout: frameCutout, popOutImage: framePopOut, background: frameInside, regions },
+          view: snapshot.view,
+          animation,
+          createCanvas,
+          drawFrame: (frameContext, bent) =>
+            drawCreatedToken(frameContext, snapshot, size, { bent }),
+          effectClip: getEffectClip(snapshot, size),
+          clips,
+        });
+      }
+      frames.push(context.getImageData(0, 0, size, size));
+      if ((index + 1) % ANIMATION_FRAMES_PER_YIELD === 0) await yieldToBrowser();
+    }
+  } finally {
+    if (exportVideo) {
+      exportVideo.pause?.();
+      exportVideo.removeAttribute?.('src');
+      exportVideo.load?.();
+    }
   }
   setCreatorStatus(app, getEncodingStatus(times.length, times.length));
   await yieldToBrowser();
@@ -9072,8 +9455,8 @@ async function encodeTokenAnimation(app, size) {
     frames,
     width: size,
     height: size,
-    fps: animation.fps,
-    durationMs: animation.duration * 1000,
+    fps,
+    durationMs,
     bitrate: size * size * 8,
   });
 }

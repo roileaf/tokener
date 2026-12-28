@@ -70,6 +70,10 @@ export function normalizePath(path) {
   return String(path ?? '').replace(/\\/g, '/');
 }
 
+export function isVideoPath(path) {
+  return /\.(webm|mp4|m4v|ogv)(\?.*)?$/i.test(normalizePath(path).trim());
+}
+
 export function numberOr(value, fallback) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;

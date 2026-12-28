@@ -161,7 +161,7 @@ function getCurrentIndexSignature(modules) {
     modules,
     customFolders: readSetting(CUSTOM_FOLDERS_SETTING_KEY),
     imageTags: readSetting(IMAGE_TAGS_SETTING_KEY),
-    version: globalThis.game?.modules?.get?.(MODULE_ID)?.version,
+    version: `${globalThis.game?.modules?.get?.(MODULE_ID)?.version ?? ''}-webm1`,
   });
 }
 
