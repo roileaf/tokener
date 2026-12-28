@@ -1,5 +1,5 @@
 import { TAG_GROUP_ORDER } from './tags.js';
-import { localize, normalizeLabel, normalizeSearchText } from './utils.js';
+import { isVideoPath, localize, normalizeLabel, normalizeSearchText } from './utils.js';
 
 const PREVIEW_TAG_GROUP_ORDER = [
   'category',
@@ -172,11 +172,21 @@ function createPreviewPane(item) {
   const frame = doc.createElement('div');
   frame.className = 'pf2e-tokener-preview-frame';
 
-  const image = doc.createElement('img');
-  image.src = item.src;
-  image.alt = item.label;
-  image.addEventListener('error', () => showPreviewImageError(frame, item.src));
-  frame.append(image);
+  const media = isVideoPath(item.src)
+    ? Object.assign(doc.createElement('video'), {
+        src: item.src,
+        muted: true,
+        autoplay: true,
+        loop: true,
+        playsInline: true,
+        controls: true,
+      })
+    : Object.assign(doc.createElement('img'), {
+        src: item.src,
+        alt: item.label,
+      });
+  media.addEventListener('error', () => showPreviewImageError(frame, item.src));
+  frame.append(media);
 
   pane.append(heading, frame);
   return pane;

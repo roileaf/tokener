@@ -19,7 +19,8 @@ export const SUBJECT_FOLDER_ROOTS = ['resources/subjects', 'assets/subjects', 's
 // Folders that hold tokens/ and portraits/ side by side, possibly a level deeper (the German PF2e
 // modules use pictures/tokens and pictures/<book>/tokens).
 export const MIXED_ART_FOLDER_ROOTS = ['pictures'];
-export const IMAGE_EXTENSIONS = /\.(avif|webp|png|jpe?g|gif)$/i;
+export const IMAGE_EXTENSIONS = /\.(avif|webp|png|jpe?g|gif|webm)$/i;
+export const VIDEO_EXTENSIONS = /\.(webm|mp4|m4v|ogv)(\?.*)?$/i;
 export const CREATED_TOKEN_FOLDER_SETTING_KEY = 'createdTokenFolder';
 export const TOKEN_CREATOR_DEFAULTS_SETTING_KEY = 'tokenCreatorDefaults';
 export const TOKEN_CREATOR_RECENT_RINGS_SETTING_KEY = 'tokenCreatorRecentRings';

@@ -2,6 +2,7 @@ import { browseFilesDeep } from './file-browse.js';
 import { CUSTOM_FOLDERS_SETTING_KEY, IMAGE_EXTENSIONS, MODULE_ID } from './constants.js';
 import {
   isObject,
+  isVideoPath,
   localize,
   normalizeHudElement,
   normalizeLabel,
@@ -439,7 +440,11 @@ async function renderCustomFolderBrowserContent(path) {
             ? model.images
                 .map(
                   (image) => `<figure>
-                    <img src="${escapeHtml(image.path)}" loading="lazy" alt="">
+                    ${
+                      isVideoPath(image.path)
+                        ? `<video src="${escapeHtml(image.path)}" muted autoplay loop playsinline preload="metadata"></video>`
+                        : `<img src="${escapeHtml(image.path)}" loading="lazy" alt="">`
+                    }
                     <figcaption title="${escapeHtml(image.label)}">${escapeHtml(image.label)}</figcaption>
                   </figure>`,
                 )

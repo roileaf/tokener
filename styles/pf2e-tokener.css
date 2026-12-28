@@ -322,7 +322,8 @@
   opacity: 0.72;
 }
 
-#token-hud .pf2e-tokener-card img {
+#token-hud .pf2e-tokener-card img,
+#token-hud .pf2e-tokener-card video {
   width: var(--pf2e-tokener-art-size, 54px);
   height: var(--pf2e-tokener-art-size, 54px);
   justify-self: center;
@@ -1334,7 +1335,8 @@
   opacity: 0.72;
 }
 
-.pf2e-tokener-app .pf2e-tokener-card img {
+.pf2e-tokener-app .pf2e-tokener-card img,
+.pf2e-tokener-app .pf2e-tokener-card video {
   width: var(--pf2e-tokener-art-size, 54px);
   height: var(--pf2e-tokener-art-size, 54px);
   justify-self: center;
@@ -1753,7 +1755,8 @@
   aspect-ratio: 1 / 1;
 }
 
-.pf2e-tokener-preview-frame img {
+.pf2e-tokener-preview-frame img,
+.pf2e-tokener-preview-frame video {
   width: 100%;
   height: 100%;
   max-width: 100%;
@@ -2075,7 +2078,8 @@
   border-radius: 5px;
 }
 
-.pf2e-tokener-folder-browser-images img {
+.pf2e-tokener-folder-browser-images img,
+.pf2e-tokener-folder-browser-images video {
   width: 100%;
   height: 72px;
   object-fit: contain;
@@ -5025,7 +5029,8 @@
   border-color: #8fb9d6;
 }
 
-.pf2e-tokener-app .pf2e-tokener-detail-preview img {
+.pf2e-tokener-app .pf2e-tokener-detail-preview img,
+.pf2e-tokener-app .pf2e-tokener-detail-preview video {
   display: block;
   width: 100%;
   height: 100%;

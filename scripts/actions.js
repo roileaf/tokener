@@ -4,6 +4,7 @@ import { getCurrentSystemProfile } from './system-profile.js';
 import {
   getDocumentActor,
   isObject,
+  isVideoPath,
   localize,
   normalizePath,
   numberOr,
@@ -151,7 +152,7 @@ export function buildTokenUpdate(candidate, { scale, ringScale, profile, documen
 
   if (!supportsDynamicTokenRing(systemProfile)) return update;
 
-  if (candidate?.subjectSrc) {
+  if (candidate?.subjectSrc && !isVideoPath(candidate.subjectSrc)) {
     update['ring.enabled'] = true;
     update['ring.subject.texture'] = candidate.subjectSrc;
     update['ring.subject.scale'] =
@@ -159,7 +160,10 @@ export function buildTokenUpdate(candidate, { scale, ringScale, profile, documen
       numberOr(candidate.subjectScale, Math.max(Math.abs(scaleX), Math.abs(scaleY)));
     applyRingColors(update, candidate);
     applyRingEffects(update, candidate);
-  } else if (candidate?.ringFromToken) {
+  } else if (
+    candidate?.ringFromToken ||
+    (candidate?.subjectSrc && isVideoPath(candidate.subjectSrc))
+  ) {
     // Animated ring tokens: an empty subject makes Foundry use the token video as the subject.
     update['ring.enabled'] = true;
     update['ring.subject.texture'] = '';
@@ -255,7 +259,8 @@ function hasDynamicRingSubjectScaleTarget(candidate, tokenDocument) {
   return Boolean(
     candidate?.subjectSrc ||
     candidate?.ringFromToken ||
-    readDocumentPath(tokenDocument, 'ring.subject.texture'),
+    readDocumentPath(tokenDocument, 'ring.subject.texture') ||
+    readDocumentPath(tokenDocument, 'ring.enabled'),
   );
 }
 
@@ -468,7 +473,8 @@ function captureTokenState(documentLike, profile = resolveSystemProfile()) {
 }
 
 function tokenStateToUpdate(state, profile = resolveSystemProfile()) {
-  const subjectTexture = normalizePath(state?.ring?.subject?.texture).trim();
+  const rawSubjectTexture = normalizePath(state?.ring?.subject?.texture).trim();
+  const subjectTexture = isVideoPath(rawSubjectTexture) ? '' : rawSubjectTexture;
   const update = {
     'texture.src': normalizePath(state?.texture?.src).trim(),
     'texture.scaleX': numberOr(state?.texture?.scaleX, 1),

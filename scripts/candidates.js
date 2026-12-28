@@ -3,6 +3,7 @@ import {
   compareStrings,
   getDocumentActor,
   isObject,
+  isVideoPath,
   labelFromPath,
   normalizeLabel,
   normalizePath,
@@ -151,7 +152,7 @@ function buildCustomFolderArtLookups(files, paths) {
   const portraits = new Map();
   const subjects = new Map();
   for (const file of files.map(normalizePath)) {
-    if (!IMAGE_EXTENSIONS.test(file)) continue;
+    if (!IMAGE_EXTENSIONS.test(file) || isVideoPath(file)) continue;
     const stem = assetStem(file);
     if (!stem) continue;
     if (paths.portraitPath && isFileInFolderPath(file, paths.portraitPath) && !portraits.has(stem))
@@ -509,7 +510,7 @@ function buildFolderArtLookups(files) {
   const portraits = new Map();
   const subjects = new Map();
   for (const file of files.map(normalizePath)) {
-    if (!IMAGE_EXTENSIONS.test(file)) continue;
+    if (!IMAGE_EXTENSIONS.test(file) || isVideoPath(file)) continue;
     const stem = assetStem(file);
     if (!stem) continue;
     if (isPortraitFolderPath(file) && !portraits.has(stem)) portraits.set(stem, file);
